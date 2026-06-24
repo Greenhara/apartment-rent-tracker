@@ -45,9 +45,11 @@ export default function PropertyDetail() {
 
   if (!property) {
     return (
-      <div className="empty-page">
-        <p>Property not found.</p>
-        <Link to="/">Back to Dashboard</Link>
+      <div className="py-12 text-center">
+        <p className="text-app-text-muted">Property not found.</p>
+        <Link to="/" className="mt-3 inline-block text-sm text-link">
+          Back to dashboard
+        </Link>
       </div>
     );
   }
@@ -63,21 +65,23 @@ export default function PropertyDetail() {
   };
 
   return (
-    <div className="property-detail">
-      <Link to="/" className="back-link">
-        ← Back to Dashboard
+    <div>
+      <Link to="/" className="mb-4 inline-flex items-center text-sm font-medium text-link">
+        ← Back to dashboard
       </Link>
 
-      <div className="card property-info-card">
-        <div className="section-header">
-          <h1>{property.name}</h1>
-          <div className="header-actions">
-            <button type="button" className="btn btn-small" onClick={() => setEditing(!editing)}>
-              {editing ? 'Cancel Edit' : 'Edit'}
+      <div className="card mb-6">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
+            {property.name}
+          </h1>
+          <div className="flex gap-2">
+            <button type="button" className="btn btn-small btn-secondary" onClick={() => setEditing(!editing)}>
+              {editing ? 'Cancel edit' : 'Edit'}
             </button>
             <button
               type="button"
-              className="btn btn-danger btn-small"
+              className="btn btn-small btn-danger"
               onClick={() => setConfirmDelete(true)}
             >
               Delete
@@ -86,14 +90,14 @@ export default function PropertyDetail() {
         </div>
 
         {confirmDelete && (
-          <div className="confirm-delete">
-            <p>Delete this property and all its data?</p>
-            <button type="button" className="btn btn-danger btn-small" onClick={handleDelete}>
-              Yes, Delete
+          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-app-danger/40 bg-red-50 p-4">
+            <p className="text-sm text-app-danger">Delete this property and all its data?</p>
+            <button type="button" className="btn btn-small btn-danger" onClick={handleDelete}>
+              Yes, delete
             </button>
             <button
               type="button"
-              className="btn btn-secondary btn-small"
+              className="btn btn-small btn-secondary"
               onClick={() => setConfirmDelete(false)}
             >
               Cancel
@@ -106,18 +110,19 @@ export default function PropertyDetail() {
             initial={property}
             onSubmit={handleUpdate}
             onCancel={() => setEditing(false)}
-            submitLabel="Save Changes"
+            submitLabel="Save changes"
           />
         ) : (
-          <div className="property-meta">
+          <div className="space-y-2 text-sm text-app-text-muted sm:text-base">
             <p>
-              <strong>Building:</strong> {property.building}
+              <span className="font-medium text-app-text">Building:</span> {property.building}
             </p>
             <p>
-              <strong>Tenant:</strong> {property.tenantName || '—'}
+              <span className="font-medium text-app-text">Tenant:</span> {property.tenantName || '—'}
             </p>
             <p>
-              <strong>Default Rent:</strong> {formatCurrency(property.monthlyRent)}
+              <span className="font-medium text-app-text">Default rent:</span>{' '}
+              {formatCurrency(property.monthlyRent)}
             </p>
           </div>
         )}

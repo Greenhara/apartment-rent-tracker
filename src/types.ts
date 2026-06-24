@@ -69,3 +69,18 @@ export interface MonthInfo {
   key: string;
   label: string;
 }
+
+export type LedgerType = 'income' | 'expense';
+
+export interface LedgerEntry {
+  id: string;
+  type: LedgerType;
+  amount: number;
+  description: string;
+  year: number;
+  month: number;
+  propertyId: string | null;
+  createdAt: string;
+}
+
+export type PeriodMode = 'month' | 'year';

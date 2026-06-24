@@ -1,32 +1,69 @@
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from './ThemeToggle';
 
 export default function Layout() {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     await logout();
     navigate('/login');
   };
 
+  const currentMonth = new Date().toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  const isDashboard = location.pathname === '/';
+  const year = new Date().getFullYear();
+
   return (
-    <div className="app-layout">
+    <div className="flex min-h-screen flex-col">
       <header className="app-header">
-        <Link to="/" className="logo">
-          Rent Tracker
-        </Link>
-        <nav>
-          <Link to="/">Dashboard</Link>
-          <button type="button" className="btn-link" onClick={handleLogout}>
-            Log Out
-          </button>
-        </nav>
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <Link
+              to="/"
+              className="block truncate text-lg font-semibold tracking-tight sm:text-xl"
+            >
+              Rent Tracker
+            </Link>
+            <p className="truncate text-xs opacity-80 sm:text-sm">{currentMonth}</p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {user?.email && (
+              <span className="hidden max-w-[120px] truncate text-sm opacity-80 md:inline lg:max-w-[180px]">
+                {user.email}
+              </span>
+            )}
+            <ThemeToggle />
+            <Link
+              to="/"
+              className={`btn btn-small ${isDashboard ? 'header-nav-active' : 'btn-ghost'}`}
+            >
+              Dashboard
+            </Link>
+            <button type="button" className="btn btn-small btn-ghost" onClick={handleLogout}>
+              Log out
+            </button>
+          </div>
+        </div>
       </header>
-      <main className="app-main">
+
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 sm:px-6 sm:py-8">
         <Outlet />
       </main>
-      <footer className="app-footer">Family Property Management</footer>
+
+      <footer className="app-footer">
+        <p>Family property management</p>
+        <p className="mt-1 text-xs opacity-80">
+          © {year} All rights reserved. Developed by Hara.
+        </p>
+      </footer>
     </div>
   );
 }

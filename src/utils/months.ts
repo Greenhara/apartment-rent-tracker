@@ -1,12 +1,48 @@
-import type { MonthInfo } from '../types';
+import type { MonthInfo, Property } from '../types';
+
+export const MONTHS_AHEAD = 12;
 
 export function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
-export function generateMonths(fromDate: string, toDate = new Date()): MonthInfo[] {
-  const start = new Date(fromDate);
-  const end = new Date(toDate.getFullYear(), toDate.getMonth(), 1);
+export function monthLabel(year: number, month: number): string {
+  return new Date(year, month - 1, 1).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
+export function monthShortLabel(month: number): string {
+  return new Date(2000, month - 1, 1).toLocaleDateString('en-US', { month: 'long' });
+}
+
+export function trackingStartFromDate(dateStr: string): Date {
+  const d = new Date(dateStr);
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+export function trackingEndDate(fromDate = new Date(), monthsAhead = MONTHS_AHEAD): Date {
+  return new Date(fromDate.getFullYear(), fromDate.getMonth() + monthsAhead, 1);
+}
+
+export function isFutureMonth(year: number, month: number, fromDate = new Date()): boolean {
+  const y = fromDate.getFullYear();
+  const m = fromDate.getMonth() + 1;
+  return year > y || (year === y && month > m);
+}
+
+export function isCurrentMonth(year: number, month: number, fromDate = new Date()): boolean {
+  return year === fromDate.getFullYear() && month === fromDate.getMonth() + 1;
+}
+
+export function generateMonths(
+  fromDate: string,
+  from = new Date(),
+  monthsAhead = MONTHS_AHEAD,
+): MonthInfo[] {
+  const start = trackingStartFromDate(fromDate);
+  const end = trackingEndDate(from, monthsAhead);
   const months: MonthInfo[] = [];
 
   let current = new Date(start.getFullYear(), start.getMonth(), 1);
@@ -18,12 +54,57 @@ export function generateMonths(fromDate: string, toDate = new Date()): MonthInfo
       year,
       month,
       key: monthKey(year, month),
-      label: current.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+      label: monthLabel(year, month),
     });
     current = new Date(year, current.getMonth() + 1, 1);
   }
 
   return months.reverse();
+}
+
+export function getEarliestPropertyDate(properties: Property[]): Date | null {
+  if (properties.length === 0) return null;
+  const timestamps = properties.map((p) => trackingStartFromDate(p.createdAt).getTime());
+  return new Date(Math.min(...timestamps));
+}
+
+export function getAvailableYears(
+  earliest: Date,
+  fromDate = new Date(),
+  monthsAhead = MONTHS_AHEAD,
+): number[] {
+  const end = trackingEndDate(fromDate, monthsAhead);
+  const endYear = end.getFullYear();
+  const startYear = earliest.getFullYear();
+  const years: number[] = [];
+  for (let y = endYear; y >= startYear; y--) {
+    years.push(y);
+  }
+  return years;
+}
+
+export function getAvailableMonths(
+  earliest: Date,
+  year: number,
+  fromDate = new Date(),
+  monthsAhead = MONTHS_AHEAD,
+): number[] {
+  const end = trackingEndDate(fromDate, monthsAhead);
+  const endYear = end.getFullYear();
+  const endMonth = end.getMonth() + 1;
+  const startYear = earliest.getFullYear();
+  const startMonth = earliest.getMonth() + 1;
+
+  const from = year === startYear ? startMonth : 1;
+  let to = 12;
+  if (year === endYear) to = endMonth;
+  if (year > endYear) return [];
+
+  const months: number[] = [];
+  for (let m = from; m <= to; m++) {
+    months.push(m);
+  }
+  return months;
 }
 
 export function formatCurrency(amount: number): string {

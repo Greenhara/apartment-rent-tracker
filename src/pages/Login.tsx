@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import ThemeToggle from '../components/ThemeToggle';
 
 export default function Login() {
   const { login, register } = useAuth();
@@ -30,38 +31,43 @@ export default function Login() {
   };
 
   return (
-    <div className="login-page">
-      <div className="login-card">
-        <h1>Rent Tracker</h1>
-        <p className="login-subtitle">Family property management</p>
-        <form onSubmit={handleSubmit} className="form">
-          <label>
+    <div className="flex min-h-screen items-center justify-center bg-app-bg px-4">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+      <div className="card w-full max-w-md p-8">
+        <h1 className="text-center text-2xl font-semibold tracking-tight text-app-text">Rent Tracker</h1>
+        <p className="mt-1 mb-8 text-center text-sm text-app-text-muted">Family property management</p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <label className="block text-sm font-medium text-app-text">
             Email
             <input
               type="email"
+              className="input-field mt-1.5"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
           </label>
-          <label>
+          <label className="block text-sm font-medium text-app-text">
             Password
             <input
               type="password"
+              className="input-field mt-1.5"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               minLength={6}
             />
           </label>
-          {error && <p className="error-text">{error}</p>}
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Please wait...' : isRegister ? 'Create Account' : 'Log In'}
+          {error && <p className="text-sm text-app-danger">{error}</p>}
+          <button type="submit" className="btn btn-primary w-full" disabled={loading}>
+            {loading ? 'Please wait...' : isRegister ? 'Create account' : 'Log in'}
           </button>
         </form>
         <button
           type="button"
-          className="btn-link toggle-auth"
+          className="mt-5 w-full text-center text-sm text-link"
           onClick={() => setIsRegister(!isRegister)}
         >
           {isRegister ? 'Already have an account? Log in' : 'First time? Create family account'}

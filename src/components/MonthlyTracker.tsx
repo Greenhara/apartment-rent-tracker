@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MonthlyRecord, MonthlyExpense, UtilityType } from '../types';
 import { UTILITY_LABELS } from '../types';
 import { generateMonths, formatCurrency } from '../utils/months';
+import {
+  getPaymentStatus,
+  STATUS_STYLES,
+  allUtilitiesPaid,
+  setAllUtilities,
+} from '../utils/paymentStatus';
 import { saveMonthlyRecord } from '../services/monthlyRecords';
 
 interface MonthlyTrackerProps {
@@ -38,29 +44,37 @@ export default function MonthlyTracker({ propertyId, createdAt, records }: Month
   };
 
   return (
-    <div className="monthly-tracker">
-      <h2>Monthly Payments</h2>
-      <p className="section-hint">Track rent, income, utilities (paid by tenant), and expenses.</p>
-      <div className="monthly-list">
+    <section className="card mb-6">
+      <h2 className="section-title">Monthly payments</h2>
+      <p className="mt-1 mb-5 text-sm text-app-text-muted">
+        Orange = due · Blue = in progress · Green = all paid · Gray = upcoming
+      </p>
+      <div className="flex flex-col gap-3">
         {months.map(({ year, month, label }) => (
           <MonthRow
             key={`${year}-${month}`}
             label={label}
+            year={year}
+            month={month}
             record={getRecord(year, month)}
             onUpdate={(patch) => update(year, month, patch)}
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
 function MonthRow({
   label,
+  year,
+  month,
   record,
   onUpdate,
 }: {
   label: string;
+  year: number;
+  month: number;
   record: MonthlyRecord;
   onUpdate: (patch: Partial<MonthlyRecord>) => void;
 }) {
@@ -69,14 +83,29 @@ function MonthRow({
   const [expTopic, setExpTopic] = useState('');
   const [expBody, setExpBody] = useState('');
   const [expAmount, setExpAmount] = useState('');
+  const [incomeDraft, setIncomeDraft] = useState(record.income ? String(record.income) : '');
 
+  useEffect(() => {
+    setIncomeDraft(record.income ? String(record.income) : '');
+  }, [record.income]);
+
+  const status = getPaymentStatus(record, year, month);
+  const styles = STATUS_STYLES[status];
   const totalExpenses = record.expenses.reduce((sum, e) => sum + e.amount, 0);
+  const utilitiesAllPaid = allUtilitiesPaid(record);
+
+  const commitIncome = () => {
+    const value = parseFloat(incomeDraft) || 0;
+    if (value !== record.income) {
+      onUpdate({ income: value });
+    }
+  };
 
   const addExpense = () => {
-    if (!expTopic.trim()) return;
+    if (!expTopic.trim() && !expBody.trim()) return;
     const expense: MonthlyExpense = {
       id: crypto.randomUUID(),
-      topic: expTopic.trim(),
+      topic: expTopic.trim() || 'Expense',
       body: expBody.trim(),
       amount: parseFloat(expAmount) || 0,
     };
@@ -91,73 +120,124 @@ function MonthRow({
     onUpdate({ expenses: record.expenses.filter((e) => e.id !== id) });
   };
 
+  const toggleRentPaid = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onUpdate({ rentPaid: !record.rentPaid });
+  };
+
   return (
-    <div className={`month-row ${expanded ? 'expanded' : ''}`}>
-      <div className="month-row-header" onClick={() => setExpanded(!expanded)}>
-        <span className="month-label">{label}</span>
-        <div className="month-summary">
-          <label className="checkbox-inline" onClick={(e) => e.stopPropagation()}>
-            <input
-              type="checkbox"
-              checked={record.rentPaid}
-              onChange={(e) => onUpdate({ rentPaid: e.target.checked })}
-            />
-            Rent paid
-          </label>
-          <span className="month-income">{formatCurrency(record.income)}</span>
-          <span className="expand-icon">{expanded ? '▲' : '▼'}</span>
+    <div className={`overflow-hidden rounded-xl border-2 ${styles.border} ${styles.bg}`}>
+      <div
+        role="button"
+        tabIndex={0}
+        className="flex w-full cursor-pointer items-start justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-white/40 sm:items-center sm:px-5"
+        onClick={() => setExpanded(!expanded)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setExpanded(!expanded);
+          }
+        }}
+      >
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-app-text">{label}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles.badge}`}>
+              {styles.label}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={toggleRentPaid}
+            className={`rent-toggle ${record.rentPaid ? 'rent-toggle-paid' : 'rent-toggle-unpaid'}`}
+          >
+            {record.rentPaid ? '✓ Rent paid' : 'Mark rent paid'}
+          </button>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-sm font-semibold text-app-text sm:text-base">
+            {formatCurrency(record.income)}
+          </span>
+          <span className="text-xs text-app-text-muted">{expanded ? '▲' : '▼'}</span>
         </div>
       </div>
 
       {expanded && (
-        <div className="month-row-body">
-          <label>
+        <div className="space-y-5 border-t border-app-border/60 bg-app-surface/60 px-4 py-4 sm:px-5 sm:py-5">
+          <label className="block text-sm font-medium text-app-text">
             Income (USD)
             <input
               type="number"
               min="0"
               step="0.01"
-              value={record.income || ''}
-              onChange={(e) => onUpdate({ income: parseFloat(e.target.value) || 0 })}
+              className="input-number mt-1.5"
+              value={incomeDraft}
+              onChange={(e) => setIncomeDraft(e.target.value)}
+              onBlur={commitIncome}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitIncome();
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
             />
+            <span className="mt-1 block text-xs text-app-text-muted">Press Enter to save</span>
           </label>
 
-          <div className="utilities-grid">
-            <p className="utilities-title">Utilities paid by tenant:</p>
-            {UTILITIES.map((util) => (
-              <label key={util} className="checkbox-inline">
+          <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium text-app-text">Utilities paid by tenant</p>
+              <label className="check-row">
                 <input
                   type="checkbox"
-                  checked={record.utilities[util]}
-                  onChange={(e) =>
-                    onUpdate({ utilities: { ...record.utilities, [util]: e.target.checked } })
-                  }
+                  checked={utilitiesAllPaid}
+                  onChange={(e) => onUpdate({ utilities: setAllUtilities(e.target.checked) })}
                 />
-                {UTILITY_LABELS[util]}
+                <span>All paid</span>
               </label>
-            ))}
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {UTILITIES.map((util) => (
+                <label key={util} className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={record.utilities[util]}
+                    onChange={(e) =>
+                      onUpdate({ utilities: { ...record.utilities, [util]: e.target.checked } })
+                    }
+                  />
+                  <span>{UTILITY_LABELS[util]}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
-          <div className="expenses-section">
-            <div className="expenses-header">
-              <h4>Expenses — {formatCurrency(totalExpenses)}</h4>
+          <div className="border-t border-app-border/60 pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-medium text-app-text">
+                Expenses — {formatCurrency(totalExpenses)}
+              </h4>
               <button
                 type="button"
-                className="btn btn-small"
+                className="btn btn-small btn-secondary"
                 onClick={() => setShowExpenseForm(!showExpenseForm)}
               >
-                {showExpenseForm ? 'Cancel' : '+ Add Expense'}
+                {showExpenseForm ? 'Cancel' : '+ Add expense'}
               </button>
             </div>
 
             {showExpenseForm && (
-              <div className="expense-form">
+              <div className="mb-4 space-y-3 rounded-xl bg-app-surface-muted p-4">
                 <input
-                  placeholder="Topic"
+                  className="input-field"
+                  placeholder="Topic (optional)"
                   value={expTopic}
                   onChange={(e) => setExpTopic(e.target.value)}
                 />
                 <textarea
+                  className="input-field resize-y"
                   placeholder="Notes"
                   value={expBody}
                   onChange={(e) => setExpBody(e.target.value)}
@@ -165,28 +245,40 @@ function MonthRow({
                 />
                 <input
                   type="number"
+                  className="input-number"
                   placeholder="Amount (USD)"
                   min="0"
                   step="0.01"
                   value={expAmount}
                   onChange={(e) => setExpAmount(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      addExpense();
+                    }
+                  }}
                 />
-                <button type="button" className="btn btn-primary btn-small" onClick={addExpense}>
-                  Save Expense
+                <button type="button" className="btn btn-small btn-primary" onClick={addExpense}>
+                  Save expense
                 </button>
               </div>
             )}
 
             {record.expenses.map((exp) => (
-              <div key={exp.id} className="expense-item">
-                <div>
-                  <strong>{exp.topic}</strong>
-                  {exp.body && <p>{exp.body}</p>}
-                  <span>{formatCurrency(exp.amount)}</span>
+              <div
+                key={exp.id}
+                className="flex items-start justify-between gap-3 border-b border-app-border/40 py-3 last:border-0"
+              >
+                <div className="min-w-0">
+                  <strong className="text-sm text-app-text">{exp.topic}</strong>
+                  {exp.body && <p className="mt-0.5 text-sm text-app-text-muted">{exp.body}</p>}
+                  <span className="mt-1 block text-sm font-medium text-app-text">
+                    {formatCurrency(exp.amount)}
+                  </span>
                 </div>
                 <button
                   type="button"
-                  className="btn btn-danger btn-small"
+                  className="btn btn-small btn-danger shrink-0"
                   onClick={() => removeExpense(exp.id)}
                 >
                   Delete

@@ -26,31 +26,41 @@ export default function PropertyForm({ initial, onSubmit, onCancel, submitLabel 
   };
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
-      <label>
-        Apartment Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
+    <form className="space-y-4" onSubmit={handleSubmit}>
+      <label className="block text-sm font-medium text-app-text">
+        Apartment name
+        <input className="input-field mt-1.5" value={name} onChange={(e) => setName(e.target.value)} required />
       </label>
-      <label>
+      <label className="block text-sm font-medium text-app-text">
         Building
-        <input value={building} onChange={(e) => setBuilding(e.target.value)} required />
+        <input
+          className="input-field mt-1.5"
+          value={building}
+          onChange={(e) => setBuilding(e.target.value)}
+          required
+        />
       </label>
-      <label>
-        Monthly Rent (USD)
+      <label className="block text-sm font-medium text-app-text">
+        Monthly rent (USD)
         <input
           type="number"
           min="0"
           step="0.01"
+          className="input-number mt-1.5"
           value={monthlyRent}
           onChange={(e) => setMonthlyRent(e.target.value)}
           required
         />
       </label>
-      <label>
-        Tenant Name
-        <input value={tenantName} onChange={(e) => setTenantName(e.target.value)} />
+      <label className="block text-sm font-medium text-app-text">
+        Tenant name
+        <input
+          className="input-field mt-1.5"
+          value={tenantName}
+          onChange={(e) => setTenantName(e.target.value)}
+        />
       </label>
-      <div className="form-actions">
+      <div className="flex justify-end gap-2 pt-2">
         <button type="button" className="btn btn-secondary" onClick={onCancel}>
           Cancel
         </button>

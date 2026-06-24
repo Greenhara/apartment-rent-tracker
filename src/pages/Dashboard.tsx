@@ -1,20 +1,71 @@
 import { useEffect, useState, useMemo } from 'react';
 import { subscribeProperties } from '../services/properties';
 import { subscribeMonthlyRecords } from '../services/monthlyRecords';
-import type { Property, MonthlyRecord } from '../types';
+import { subscribeLedger } from '../services/ledger';
+import type { Property, MonthlyRecord, LedgerEntry, PeriodMode, LedgerType } from '../types';
 import PropertyCard from '../components/PropertyCard';
 import PropertyForm from '../components/PropertyForm';
+import FinanceCurtain from '../components/FinanceCurtain';
+import { LedgerInlineForm } from '../components/LedgerInlineForm';
+import FinanceLineItemList from '../components/FinanceLineItemList';
 import { addProperty } from '../services/properties';
-import { formatCurrency } from '../utils/months';
+import {
+  formatCurrency,
+  getEarliestPropertyDate,
+  getAvailableYears,
+  getAvailableMonths,
+  monthShortLabel,
+} from '../utils/months';
+import {
+  buildIncomeByProperty,
+  buildExpenseByProperty,
+  buildIncomeVsExpense,
+} from '../utils/financeStats';
+import {
+  buildIncomeLineItems,
+  buildExpenseLineItems,
+  buildNetLineItems,
+} from '../utils/financeLineItems';
+
+function sumRecordExpenses(record: MonthlyRecord): number {
+  return record.expenses.reduce((s, e) => s + e.amount, 0);
+}
+
+function ledgerTotals(entries: LedgerEntry[], year: number, month?: number) {
+  let income = 0;
+  let expenses = 0;
+  entries.forEach((e) => {
+    if (e.year !== year) return;
+    if (month !== undefined && e.month !== month) return;
+    if (e.propertyId) return;
+    if (e.type === 'income') income += e.amount;
+    else expenses += e.amount;
+  });
+  return { income, expenses };
+}
 
 export default function Dashboard() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [allRecords, setAllRecords] = useState<Record<string, MonthlyRecord[]>>({});
+  const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [yearFilter, setYearFilter] = useState(new Date().getFullYear());
+  const [curtainOpen, setCurtainOpen] = useState(false);
+  const [addingType, setAddingType] = useState<LedgerType | null>(null);
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+
+  const [periodMode, setPeriodMode] = useState<PeriodMode>('month');
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
 
   useEffect(() => {
     return subscribeProperties(setProperties);
+  }, []);
+
+  useEffect(() => {
+    return subscribeLedger(setLedgerEntries);
   }, []);
 
   useEffect(() => {
@@ -28,37 +79,139 @@ export default function Dashboard() {
     return () => unsubs.forEach((u) => u());
   }, [properties]);
 
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth() + 1;
+  const earliestDate = useMemo(() => getEarliestPropertyDate(properties), [properties]);
+
+  const availableYears = useMemo(() => {
+    if (!earliestDate) return [currentYear];
+    return getAvailableYears(earliestDate);
+  }, [earliestDate, currentYear]);
+
+  const availableMonths = useMemo(() => {
+    if (!earliestDate) return [currentMonth];
+    return getAvailableMonths(earliestDate, selectedYear);
+  }, [earliestDate, selectedYear, currentMonth]);
+
+  const getMonthsForYear = (year: number) =>
+    earliestDate ? getAvailableMonths(earliestDate, year) : [currentMonth];
+
+  useEffect(() => {
+    if (!availableYears.includes(selectedYear)) {
+      setSelectedYear(availableYears[0] ?? currentYear);
+    }
+  }, [availableYears, selectedYear, currentYear]);
+
+  useEffect(() => {
+    if (!availableMonths.includes(selectedMonth)) {
+      setSelectedMonth(availableMonths[availableMonths.length - 1] ?? currentMonth);
+    }
+  }, [availableMonths, selectedMonth, currentMonth]);
 
   const stats = useMemo(() => {
-    let monthlyIncome = 0;
-    let monthlyExpenses = 0;
-    let yearlyIncome = 0;
-    let yearlyExpenses = 0;
+    let income = 0;
+    let expenses = 0;
 
     properties.forEach((p) => {
       const records = allRecords[p.id] ?? [];
       records.forEach((r) => {
-        const expenseTotal = r.expenses.reduce((s, e) => s + e.amount, 0);
-        if (r.year === currentYear && r.month === currentMonth) {
-          monthlyIncome += r.income;
-          monthlyExpenses += expenseTotal;
-        }
-        if (r.year === yearFilter) {
-          yearlyIncome += r.income;
-          yearlyExpenses += expenseTotal;
-        }
+        if (r.year !== selectedYear) return;
+        if (periodMode === 'month' && r.month !== selectedMonth) return;
+        income += r.income;
+        expenses += sumRecordExpenses(r);
       });
     });
 
-    return { monthlyIncome, monthlyExpenses, yearlyIncome, yearlyExpenses };
-  }, [properties, allRecords, currentYear, currentMonth, yearFilter]);
+    const general =
+      periodMode === 'month'
+        ? ledgerTotals(ledgerEntries, selectedYear, selectedMonth)
+        : ledgerTotals(ledgerEntries, selectedYear);
 
-  const getCurrentMonthRecord = (propertyId: string) => {
+    income += general.income;
+    expenses += general.expenses;
+
+    return { income, expenses, net: income - expenses };
+  }, [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode]);
+
+  const periodLabel =
+    periodMode === 'month'
+      ? `${monthShortLabel(selectedMonth)} ${selectedYear}`
+      : `${selectedYear}`;
+
+  const incomeLineItems = useMemo(
+    () =>
+      buildIncomeLineItems(
+        properties,
+        allRecords,
+        ledgerEntries,
+        selectedYear,
+        selectedMonth,
+        periodMode,
+      ),
+    [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
+  );
+
+  const expenseLineItems = useMemo(
+    () =>
+      buildExpenseLineItems(
+        properties,
+        allRecords,
+        ledgerEntries,
+        selectedYear,
+        selectedMonth,
+        periodMode,
+      ),
+    [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
+  );
+
+  const netLineItems = useMemo(
+    () => buildNetLineItems(incomeLineItems, expenseLineItems),
+    [incomeLineItems, expenseLineItems],
+  );
+
+  const incomeSlices = useMemo(
+    () =>
+      buildIncomeByProperty(
+        properties,
+        allRecords,
+        ledgerEntries,
+        selectedYear,
+        selectedMonth,
+        periodMode,
+      ),
+    [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
+  );
+
+  const expenseSlices = useMemo(
+    () =>
+      buildExpenseByProperty(
+        properties,
+        allRecords,
+        ledgerEntries,
+        selectedYear,
+        selectedMonth,
+        periodMode,
+      ),
+    [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
+  );
+
+  const overviewSlices = useMemo(
+    () => buildIncomeVsExpense(stats.income, stats.expenses),
+    [stats.income, stats.expenses],
+  );
+
+  const getMonthRecord = (propertyId: string, year: number, month: number) => {
     const records = allRecords[propertyId] ?? [];
-    return records.find((r) => r.year === currentYear && r.month === currentMonth);
+    return records.find((r) => r.year === year && r.month === month);
+  };
+
+  const getYearTotals = (propertyId: string, year: number) => {
+    const records = allRecords[propertyId] ?? [];
+    let income = 0;
+    records
+      .filter((r) => r.year === year)
+      .forEach((r) => {
+        income += r.income;
+      });
+    return { income };
   };
 
   const handleAdd = async (data: Omit<Property, 'id'>) => {
@@ -66,76 +219,245 @@ export default function Dashboard() {
     setShowForm(false);
   };
 
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - i);
+  const isViewingCurrent =
+    periodMode === 'month'
+      ? selectedYear === currentYear && selectedMonth === currentMonth
+      : selectedYear === currentYear;
+
+  const goToCurrent = () => {
+    setSelectedYear(currentYear);
+    setSelectedMonth(currentMonth);
+  };
 
   return (
-    <div className="dashboard">
-      <div className="dashboard-header">
-        <h1>Dashboard</h1>
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">Dashboard</h1>
+          <p className="mt-1 text-sm text-app-text-muted">Overview of your properties</p>
+        </div>
         <button type="button" className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : '+ Add Property'}
+          {showForm ? 'Cancel' : '+ Add property'}
         </button>
       </div>
 
       {showForm && (
-        <div className="card">
-          <h2>New Property</h2>
+        <div className="card mb-6">
+          <h2 className="section-title mb-4">New property</h2>
           <PropertyForm
             onSubmit={handleAdd}
             onCancel={() => setShowForm(false)}
-            submitLabel="Add Property"
+            submitLabel="Add property"
           />
         </div>
       )}
 
-      <div className="stats-grid">
-        <div className="stat-card">
-          <span className="stat-label">This Month Income</span>
-          <span className="stat-value">{formatCurrency(stats.monthlyIncome)}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">This Month Expenses</span>
-          <span className="stat-value">{formatCurrency(stats.monthlyExpenses)}</span>
-        </div>
-        <div className="stat-card">
-          <span className="stat-label">This Month Net</span>
-          <span className="stat-value">
-            {formatCurrency(stats.monthlyIncome - stats.monthlyExpenses)}
-          </span>
-        </div>
-        <div className="stat-card stat-card-wide">
-          <div className="year-filter">
-            <span className="stat-label">Yearly Income ({yearFilter})</span>
-            <select value={yearFilter} onChange={(e) => setYearFilter(Number(e.target.value))}>
-              {years.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
+      <div className="card mb-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-app-border/50 pb-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex rounded-xl border border-app-border p-1">
+              <button
+                type="button"
+                className={`btn btn-small rounded-lg ${periodMode === 'month' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setPeriodMode('month')}
+              >
+                By month
+              </button>
+              <button
+                type="button"
+                className={`btn btn-small rounded-lg ${periodMode === 'year' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setPeriodMode('year')}
+              >
+                By year
+              </button>
+            </div>
+
+            {periodMode === 'month' && (
+              <label className="text-sm text-app-text-muted">
+                Month
+                <select
+                  className="input-field mt-1 w-auto min-w-[120px] py-2"
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                >
+                  {availableMonths.map((m) => (
+                    <option key={m} value={m}>
+                      {monthShortLabel(m)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className="text-sm text-app-text-muted">
+              Year
+              <select
+                className="input-field mt-1 w-auto min-w-[90px] py-2"
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+              >
+                {availableYears.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-          <span className="stat-value">{formatCurrency(stats.yearlyIncome)}</span>
-          <span className="stat-sub">
-            Expenses: {formatCurrency(stats.yearlyExpenses)} · Net:{' '}
-            {formatCurrency(stats.yearlyIncome - stats.yearlyExpenses)}
-          </span>
+
+          {!isViewingCurrent && (
+            <button type="button" className="btn btn-small btn-secondary" onClick={goToCurrent}>
+              {periodMode === 'month' ? 'Go to current month' : 'Go to current year'}
+            </button>
+          )}
         </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <StatWithAdd
+            label={`Income — ${periodLabel}`}
+            value={formatCurrency(stats.income)}
+            addOpen={addingType === 'income'}
+            onAdd={() => setAddingType(addingType === 'income' ? null : 'income')}
+          >
+            {addingType === 'income' && (
+              <LedgerInlineForm
+                type="income"
+                properties={properties}
+                selectedYear={selectedYear}
+                selectedMonth={selectedMonth}
+                availableYears={availableYears}
+                getMonthsForYear={getMonthsForYear}
+                onClose={() => setAddingType(null)}
+                onSaved={() => setAddingType(null)}
+              />
+            )}
+            <FinanceLineItemList
+              items={incomeLineItems}
+              properties={properties}
+              availableYears={availableYears}
+              getMonthsForYear={getMonthsForYear}
+              emptyMessage="No income yet — tap + Add"
+            />
+          </StatWithAdd>
+
+          <StatWithAdd
+            label={`Expenses — ${periodLabel}`}
+            value={formatCurrency(stats.expenses)}
+            addOpen={addingType === 'expense'}
+            onAdd={() => setAddingType(addingType === 'expense' ? null : 'expense')}
+          >
+            {addingType === 'expense' && (
+              <LedgerInlineForm
+                type="expense"
+                properties={properties}
+                selectedYear={selectedYear}
+                selectedMonth={selectedMonth}
+                availableYears={availableYears}
+                getMonthsForYear={getMonthsForYear}
+                onClose={() => setAddingType(null)}
+                onSaved={() => setAddingType(null)}
+              />
+            )}
+            <FinanceLineItemList
+              items={expenseLineItems}
+              properties={properties}
+              availableYears={availableYears}
+              getMonthsForYear={getMonthsForYear}
+              emptyMessage="No expenses yet — tap + Add"
+            />
+          </StatWithAdd>
+
+          <div className="rounded-xl bg-app-surface-muted px-4 py-3">
+            <span className="text-sm text-app-text-muted">Net — {periodLabel}</span>
+            <span className="mt-1 block text-xl font-semibold text-app-text">
+              {formatCurrency(stats.net)}
+            </span>
+            <FinanceLineItemList
+              items={netLineItems}
+              properties={properties}
+              availableYears={availableYears}
+              getMonthsForYear={getMonthsForYear}
+              emptyMessage="Income minus expenses"
+              compact
+            />
+          </div>
+        </div>
+
+        <FinanceCurtain
+          open={curtainOpen}
+          onToggle={() => setCurtainOpen(!curtainOpen)}
+          incomeSlices={incomeSlices}
+          expenseSlices={expenseSlices}
+          overviewSlices={overviewSlices}
+        />
       </div>
 
-      <h2 className="section-title">Properties ({properties.length})</h2>
+      <h2 className="section-title mb-4">Properties ({properties.length})</h2>
       {properties.length === 0 ? (
-        <p className="empty-text">No properties yet. Add your first apartment above.</p>
+        <p className="text-sm text-app-text-muted italic">No properties yet. Add your first apartment above.</p>
       ) : (
-        <div className="property-grid">
-          {properties.map((p) => (
-            <PropertyCard
-              key={p.id}
-              property={p}
-              currentMonthRecord={getCurrentMonthRecord(p.id)}
-            />
-          ))}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {properties.map((p) => {
+            if (periodMode === 'year') {
+              const totals = getYearTotals(p.id, selectedYear);
+              return (
+                <PropertyCard
+                  key={p.id}
+                  property={p}
+                  periodLabel={`${selectedYear}`}
+                  incomeAmount={totals.income}
+                  viewYear={currentYear}
+                  viewMonth={currentMonth}
+                  currentMonthRecord={getMonthRecord(p.id, currentYear, currentMonth)}
+                />
+              );
+            }
+            const record = getMonthRecord(p.id, selectedYear, selectedMonth);
+            return (
+              <PropertyCard
+                key={p.id}
+                property={p}
+                periodLabel={periodLabel}
+                incomeAmount={record?.income ?? 0}
+                viewYear={selectedYear}
+                viewMonth={selectedMonth}
+                currentMonthRecord={record}
+              />
+            );
+          })}
         </div>
       )}
+    </div>
+  );
+}
+
+function StatWithAdd({
+  label,
+  value,
+  addOpen,
+  onAdd,
+  children,
+}: {
+  label: string;
+  value: string;
+  addOpen: boolean;
+  onAdd: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[200px] flex-col rounded-xl bg-app-surface-muted px-4 py-3 lg:min-h-[280px]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-app-text-muted">{label}</span>
+        <button
+          type="button"
+          className={`text-sm font-medium ${addOpen ? 'text-app-text' : 'text-app-link'}`}
+          onClick={onAdd}
+        >
+          + Add
+        </button>
+      </div>
+      <span className="mt-1 block text-xl font-semibold text-app-text">{value}</span>
+      <div className="flex-1">{children}</div>
     </div>
   );
 }

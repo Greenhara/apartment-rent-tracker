@@ -2,15 +2,54 @@ import {
   collection,
   doc,
   setDoc,
+  getDoc,
   onSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
-import type { MonthlyRecord } from '../types';
+import type { MonthlyRecord, MonthlyExpense } from '../types';
 import { monthKey } from '../utils/months';
 
 function recordDoc(propertyId: string, year: number, month: number) {
   return doc(db, 'properties', propertyId, 'monthlyRecords', monthKey(year, month));
+}
+
+export async function getOrCreateMonthlyRecord(
+  propertyId: string,
+  year: number,
+  month: number,
+): Promise<MonthlyRecord> {
+  const ref = recordDoc(propertyId, year, month);
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    const data = snap.data();
+    return {
+      id: snap.id,
+      propertyId,
+      year,
+      month,
+      rentPaid: data.rentPaid ?? false,
+      income: data.income ?? 0,
+      utilities: data.utilities ?? {
+        electric: false,
+        water: false,
+        gas: false,
+        internet: false,
+        trash: false,
+      },
+      expenses: data.expenses ?? [],
+    };
+  }
+  return {
+    id: monthKey(year, month),
+    propertyId,
+    year,
+    month,
+    rentPaid: false,
+    income: 0,
+    utilities: { electric: false, water: false, gas: false, internet: false, trash: false },
+    expenses: [],
+  };
 }
 
 export function subscribeMonthlyRecords(
@@ -50,4 +89,59 @@ export async function saveMonthlyRecord(
 ) {
   const ref = recordDoc(propertyId, year, month);
   await setDoc(ref, { propertyId, year, month, ...data }, { merge: true });
+}
+
+export async function setPropertyIncome(
+  propertyId: string,
+  year: number,
+  month: number,
+  income: number,
+) {
+  const record = await getOrCreateMonthlyRecord(propertyId, year, month);
+  await saveMonthlyRecord(propertyId, year, month, { ...record, income });
+}
+
+export async function updatePropertyExpense(
+  propertyId: string,
+  year: number,
+  month: number,
+  expenseId: string,
+  patch: Partial<MonthlyExpense>,
+) {
+  const record = await getOrCreateMonthlyRecord(propertyId, year, month);
+  const expenses = record.expenses.map((e) =>
+    e.id === expenseId ? { ...e, ...patch } : e,
+  );
+  await saveMonthlyRecord(propertyId, year, month, { ...record, expenses });
+}
+
+export async function deletePropertyExpense(
+  propertyId: string,
+  year: number,
+  month: number,
+  expenseId: string,
+) {
+  const record = await getOrCreateMonthlyRecord(propertyId, year, month);
+  const expenses = record.expenses.filter((e) => e.id !== expenseId);
+  await saveMonthlyRecord(propertyId, year, month, { ...record, expenses });
+}
+
+export async function movePropertyExpense(
+  fromPropertyId: string,
+  toPropertyId: string,
+  year: number,
+  month: number,
+  expenseId: string,
+) {
+  const fromRecord = await getOrCreateMonthlyRecord(fromPropertyId, year, month);
+  const expense = fromRecord.expenses.find((e) => e.id === expenseId);
+  if (!expense) return;
+
+  await deletePropertyExpense(fromPropertyId, year, month, expenseId);
+
+  const toRecord = await getOrCreateMonthlyRecord(toPropertyId, year, month);
+  await saveMonthlyRecord(toPropertyId, year, month, {
+    ...toRecord,
+    expenses: [...toRecord.expenses, expense],
+  });
 }
