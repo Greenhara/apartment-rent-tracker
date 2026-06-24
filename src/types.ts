@@ -1,0 +1,71 @@
+export type UtilityType = 'electric' | 'water' | 'gas' | 'internet' | 'trash';
+
+export const UTILITY_LABELS: Record<UtilityType, string> = {
+  electric: 'Electric',
+  water: 'Water',
+  gas: 'Gas',
+  internet: 'Internet',
+  trash: 'Trash',
+};
+
+export interface Property {
+  id: string;
+  name: string;
+  building: string;
+  monthlyRent: number;
+  tenantName: string;
+  createdAt: string;
+}
+
+export interface UtilitiesPaid {
+  electric: boolean;
+  water: boolean;
+  gas: boolean;
+  internet: boolean;
+  trash: boolean;
+}
+
+export interface MonthlyExpense {
+  id: string;
+  topic: string;
+  body: string;
+  amount: number;
+}
+
+export interface MonthlyRecord {
+  id: string;
+  propertyId: string;
+  year: number;
+  month: number;
+  rentPaid: boolean;
+  income: number;
+  utilities: UtilitiesPaid;
+  expenses: MonthlyExpense[];
+}
+
+export interface PropertyNote {
+  id: string;
+  propertyId: string;
+  topic: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PropertyTask {
+  id: string;
+  propertyId: string;
+  topic: string;
+  body: string;
+  deadline: string;
+  completed: boolean;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface MonthInfo {
+  year: number;
+  month: number;
+  key: string;
+  label: string;
+}
