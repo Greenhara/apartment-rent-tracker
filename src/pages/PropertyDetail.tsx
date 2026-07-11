@@ -1,15 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import type { Property, MonthlyRecord, PropertyNote, PropertyTask } from '../types';
+import type { Property, MonthlyRecord, PropertyNote, PropertyTask, Category } from '../types';
 import { subscribeProperties, updateProperty, deleteProperty } from '../services/properties';
 import { subscribeMonthlyRecords } from '../services/monthlyRecords';
 import { subscribeNotes } from '../services/notes';
 import { subscribeTasks } from '../services/tasks';
+import { subscribeCategories } from '../services/categories';
 import PropertyForm from '../components/PropertyForm';
 import MonthlyTracker from '../components/MonthlyTracker';
 import NoteList from '../components/NoteList';
 import TaskList from '../components/TaskList';
-import { formatCurrency } from '../utils/months';
+import TrendChart from '../components/TrendChart';
+import { formatCurrency, getAvailableYears, getEarliestPropertyDate } from '../utils/months';
+import { buildMonthlyTrend } from '../utils/financeTrend';
 
 export default function PropertyDetail() {
   const { id } = useParams<{ id: string }>();
@@ -18,8 +21,10 @@ export default function PropertyDetail() {
   const [records, setRecords] = useState<MonthlyRecord[]>([]);
   const [notes, setNotes] = useState<PropertyNote[]>([]);
   const [tasks, setTasks] = useState<PropertyTask[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [trendYear, setTrendYear] = useState(new Date().getFullYear());
 
   useEffect(() => {
     return subscribeProperties((props) => {
@@ -42,6 +47,21 @@ export default function PropertyDetail() {
     if (!id) return;
     return subscribeTasks(id, setTasks);
   }, [id]);
+
+  useEffect(() => {
+    return subscribeCategories(setCategories);
+  }, []);
+
+  const trendYears = useMemo(() => {
+    if (!property) return [trendYear];
+    const earliest = getEarliestPropertyDate([property]);
+    return earliest ? getAvailableYears(earliest) : [trendYear];
+  }, [property, trendYear]);
+
+  const trendData = useMemo(() => {
+    if (!property) return [];
+    return buildMonthlyTrend([property], { [property.id]: records }, [], trendYear, property.id);
+  }, [property, records, trendYear]);
 
   if (!property) {
     return (
@@ -128,9 +148,36 @@ export default function PropertyDetail() {
         )}
       </div>
 
-      <MonthlyTracker propertyId={property.id} createdAt={property.createdAt} records={records} />
+      <section className="card mb-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="section-title">Finance overview</h2>
+          <label className="text-sm text-app-text-muted">
+            Year
+            <select
+              className="input-field mt-1 w-auto min-w-[90px] py-2"
+              value={trendYear}
+              onChange={(e) => setTrendYear(Number(e.target.value))}
+            >
+              {trendYears.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <TrendChart data={trendData} title={`Income, expenses & net — ${trendYear}`} />
+      </section>
+
       <TaskList propertyId={property.id} tasks={tasks} />
       <NoteList propertyId={property.id} notes={notes} />
+
+      <MonthlyTracker
+        propertyId={property.id}
+        createdAt={property.createdAt}
+        records={records}
+        categories={categories}
+      />
     </div>
   );
 }

@@ -30,6 +30,7 @@ export interface MonthlyExpense {
   topic: string;
   body: string;
   amount: number;
+  category?: string;
 }
 
 export interface MonthlyRecord {
@@ -80,7 +81,16 @@ export interface LedgerEntry {
   year: number;
   month: number;
   propertyId: string | null;
+  category?: string;
   createdAt: string;
 }
 
 export type PeriodMode = 'month' | 'year';
+
+export interface Category {
+  id: string;
+  name: string;
+  type: LedgerType;
+  color: string;
+  createdAt: string;
+}

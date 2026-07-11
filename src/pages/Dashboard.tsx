@@ -2,7 +2,8 @@ import { useEffect, useState, useMemo } from 'react';
 import { subscribeProperties } from '../services/properties';
 import { subscribeMonthlyRecords } from '../services/monthlyRecords';
 import { subscribeLedger } from '../services/ledger';
-import type { Property, MonthlyRecord, LedgerEntry, PeriodMode, LedgerType } from '../types';
+import { subscribeCategories } from '../services/categories';
+import type { Property, MonthlyRecord, LedgerEntry, Category, PeriodMode, LedgerType } from '../types';
 import PropertyCard from '../components/PropertyCard';
 import PropertyForm from '../components/PropertyForm';
 import FinanceCurtain from '../components/FinanceCurtain';
@@ -21,6 +22,8 @@ import {
   buildExpenseByProperty,
   buildIncomeVsExpense,
 } from '../utils/financeStats';
+import { buildIncomeByCategory, buildExpenseByCategory } from '../utils/financeCategoryStats';
+import { buildMonthlyTrend } from '../utils/financeTrend';
 import {
   buildIncomeLineItems,
   buildExpenseLineItems,
@@ -48,6 +51,7 @@ export default function Dashboard() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [allRecords, setAllRecords] = useState<Record<string, MonthlyRecord[]>>({});
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [curtainOpen, setCurtainOpen] = useState(false);
   const [addingType, setAddingType] = useState<LedgerType | null>(null);
@@ -66,6 +70,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     return subscribeLedger(setLedgerEntries);
+  }, []);
+
+  useEffect(() => {
+    return subscribeCategories(setCategories);
   }, []);
 
   useEffect(() => {
@@ -167,7 +175,7 @@ export default function Dashboard() {
     [incomeLineItems, expenseLineItems],
   );
 
-  const incomeSlices = useMemo(
+  const incomeByProperty = useMemo(
     () =>
       buildIncomeByProperty(
         properties,
@@ -180,7 +188,7 @@ export default function Dashboard() {
     [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
   );
 
-  const expenseSlices = useMemo(
+  const expenseByProperty = useMemo(
     () =>
       buildExpenseByProperty(
         properties,
@@ -193,9 +201,34 @@ export default function Dashboard() {
     [properties, allRecords, ledgerEntries, selectedYear, selectedMonth, periodMode],
   );
 
+  const incomeByCategory = useMemo(
+    () =>
+      buildIncomeByCategory(ledgerEntries, categories, selectedYear, selectedMonth, periodMode),
+    [ledgerEntries, categories, selectedYear, selectedMonth, periodMode],
+  );
+
+  const expenseByCategory = useMemo(
+    () =>
+      buildExpenseByCategory(
+        properties,
+        allRecords,
+        ledgerEntries,
+        categories,
+        selectedYear,
+        selectedMonth,
+        periodMode,
+      ),
+    [properties, allRecords, ledgerEntries, categories, selectedYear, selectedMonth, periodMode],
+  );
+
   const overviewSlices = useMemo(
     () => buildIncomeVsExpense(stats.income, stats.expenses),
     [stats.income, stats.expenses],
+  );
+
+  const trendData = useMemo(
+    () => buildMonthlyTrend(properties, allRecords, ledgerEntries, selectedYear),
+    [properties, allRecords, ledgerEntries, selectedYear],
   );
 
   const getMonthRecord = (propertyId: string, year: number, month: number) => {
@@ -323,6 +356,7 @@ export default function Dashboard() {
               <LedgerInlineForm
                 type="income"
                 properties={properties}
+                categories={categories}
                 selectedYear={selectedYear}
                 selectedMonth={selectedMonth}
                 availableYears={availableYears}
@@ -350,6 +384,7 @@ export default function Dashboard() {
               <LedgerInlineForm
                 type="expense"
                 properties={properties}
+                categories={categories}
                 selectedYear={selectedYear}
                 selectedMonth={selectedMonth}
                 availableYears={availableYears}
@@ -386,8 +421,12 @@ export default function Dashboard() {
         <FinanceCurtain
           open={curtainOpen}
           onToggle={() => setCurtainOpen(!curtainOpen)}
-          incomeSlices={incomeSlices}
-          expenseSlices={expenseSlices}
+          trendData={trendData}
+          trendTitle={`Income, expenses & net — ${selectedYear}`}
+          incomeByProperty={incomeByProperty}
+          expenseByProperty={expenseByProperty}
+          incomeByCategory={incomeByCategory}
+          expenseByCategory={expenseByCategory}
           overviewSlices={overviewSlices}
         />
       </div>

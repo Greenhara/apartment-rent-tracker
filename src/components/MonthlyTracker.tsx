@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import type { MonthlyRecord, MonthlyExpense, UtilityType } from '../types';
+import type { Category, MonthlyRecord, MonthlyExpense, UtilityType } from '../types';
 import { UTILITY_LABELS } from '../types';
-import { generateMonths, formatCurrency } from '../utils/months';
+import { generateMonths, formatCurrency, isFutureMonth } from '../utils/months';
 import {
   getPaymentStatus,
   STATUS_STYLES,
@@ -9,17 +9,27 @@ import {
   setAllUtilities,
 } from '../utils/paymentStatus';
 import { saveMonthlyRecord } from '../services/monthlyRecords';
+import CategorySelect from './CategorySelect';
 
 interface MonthlyTrackerProps {
   propertyId: string;
   createdAt: string;
   records: MonthlyRecord[];
+  categories: Category[];
 }
 
 const UTILITIES: UtilityType[] = ['electric', 'water', 'gas', 'internet', 'trash'];
 
-export default function MonthlyTracker({ propertyId, createdAt, records }: MonthlyTrackerProps) {
-  const months = generateMonths(createdAt);
+export default function MonthlyTracker({
+  propertyId,
+  createdAt,
+  records,
+  categories,
+}: MonthlyTrackerProps) {
+  const [showUpcoming, setShowUpcoming] = useState(false);
+  const allMonths = generateMonths(createdAt);
+  const pastAndCurrent = allMonths.filter((m) => !isFutureMonth(m.year, m.month));
+  const upcoming = allMonths.filter((m) => isFutureMonth(m.year, m.month)).reverse();
   const recordMap = new Map(records.map((r) => [`${r.year}-${String(r.month).padStart(2, '0')}`, r]));
 
   const getRecord = (year: number, month: number): MonthlyRecord => {
@@ -50,7 +60,7 @@ export default function MonthlyTracker({ propertyId, createdAt, records }: Month
         Orange = due · Blue = in progress · Green = all paid · Gray = upcoming
       </p>
       <div className="flex flex-col gap-3">
-        {months.map(({ year, month, label }) => (
+        {pastAndCurrent.map(({ year, month, label }) => (
           <MonthRow
             key={`${year}-${month}`}
             label={label}
@@ -58,9 +68,37 @@ export default function MonthlyTracker({ propertyId, createdAt, records }: Month
             month={month}
             record={getRecord(year, month)}
             onUpdate={(patch) => update(year, month, patch)}
+            categories={categories}
           />
         ))}
       </div>
+
+      {upcoming.length > 0 && (
+        <div className="mt-6 border-t border-app-border pt-4">
+          <button
+            type="button"
+            className="w-full cursor-pointer text-left text-sm font-medium text-app-text-muted hover:text-app-text"
+            onClick={() => setShowUpcoming(!showUpcoming)}
+          >
+            {showUpcoming ? '▲' : '▼'} Upcoming ({upcoming.length})
+          </button>
+          {showUpcoming && (
+            <div className="mt-3 flex flex-col gap-3">
+              {upcoming.map(({ year, month, label }) => (
+                <MonthRow
+                  key={`${year}-${month}`}
+                  label={label}
+                  year={year}
+                  month={month}
+                  record={getRecord(year, month)}
+                  onUpdate={(patch) => update(year, month, patch)}
+                  categories={categories}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -71,18 +109,21 @@ function MonthRow({
   month,
   record,
   onUpdate,
+  categories,
 }: {
   label: string;
   year: number;
   month: number;
   record: MonthlyRecord;
   onUpdate: (patch: Partial<MonthlyRecord>) => void;
+  categories: Category[];
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [expTopic, setExpTopic] = useState('');
   const [expBody, setExpBody] = useState('');
   const [expAmount, setExpAmount] = useState('');
+  const [expCategory, setExpCategory] = useState('');
   const [incomeDraft, setIncomeDraft] = useState(record.income ? String(record.income) : '');
 
   useEffect(() => {
@@ -108,11 +149,13 @@ function MonthRow({
       topic: expTopic.trim() || 'Expense',
       body: expBody.trim(),
       amount: parseFloat(expAmount) || 0,
+      category: expCategory || undefined,
     };
     onUpdate({ expenses: [...record.expenses, expense] });
     setExpTopic('');
     setExpBody('');
     setExpAmount('');
+    setExpCategory('');
     setShowExpenseForm(false);
   };
 
@@ -257,6 +300,12 @@ function MonthRow({
                       addExpense();
                     }
                   }}
+                />
+                <CategorySelect
+                  categories={categories}
+                  type="expense"
+                  value={expCategory}
+                  onChange={setExpCategory}
                 />
                 <button type="button" className="btn btn-small btn-primary" onClick={addExpense}>
                   Save expense

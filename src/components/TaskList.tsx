@@ -1,6 +1,12 @@
 import { useState } from 'react';
 import type { PropertyTask } from '../types';
-import { addTask, updateTask, deleteTask, toggleTaskComplete } from '../services/tasks';
+import {
+  addTask,
+  updateTask,
+  deleteTask,
+  toggleTaskComplete,
+  clearCompletedTasks,
+} from '../services/tasks';
 
 interface TaskListProps {
   propertyId: string;
@@ -17,6 +23,8 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
   const [showCompleted, setShowCompleted] = useState(false);
   const [text, setText] = useState('');
   const [deadline, setDeadline] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const active = tasks.filter((t) => !t.completed);
   const completed = tasks.filter((t) => t.completed);
@@ -26,6 +34,7 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
     setDeadline('');
     setEditing(null);
     setShowForm(false);
+    setError('');
   };
 
   const startEdit = (task: PropertyTask) => {
@@ -33,21 +42,54 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
     setText(taskText(task));
     setDeadline(task.deadline);
     setShowForm(true);
+    setError('');
+  };
+
+  const save = async () => {
+    if (!text.trim() || !deadline || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      if (editing) {
+        await updateTask(propertyId, editing.id, {
+          topic: '',
+          body: text.trim(),
+          deadline,
+        });
+      } else {
+        await addTask(propertyId, '', text.trim(), deadline);
+      }
+      resetForm();
+    } catch (err) {
+      console.error(err);
+      setError('Could not save task. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!text.trim() || !deadline) return;
-    if (editing) {
-      await updateTask(propertyId, editing.id, {
-        topic: '',
-        body: text.trim(),
-        deadline,
-      });
-    } else {
-      await addTask(propertyId, '', text.trim(), deadline);
+    await save();
+  };
+
+  const handleFieldKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      save();
     }
-    resetForm();
+  };
+
+  const handleClearCompleted = async () => {
+    try {
+      await clearCompletedTasks(
+        propertyId,
+        completed.map((t) => t.id),
+      );
+    } catch (err) {
+      console.error(err);
+      setError('Could not clear completed tasks. Please try again.');
+    }
   };
 
   const formatDeadline = (d: string) =>
@@ -67,9 +109,9 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
         <button
           type="button"
           className="btn btn-small btn-primary"
-          onClick={() => setShowForm(!showForm)}
+          onClick={() => (showForm ? resetForm() : setShowForm(true))}
         >
-          {showForm && !editing ? 'Cancel' : '+ Add task'}
+          {showForm ? 'Cancel' : '+ Add task'}
         </button>
       </div>
 
@@ -80,6 +122,7 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
             placeholder="What needs to be done?"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={handleFieldKeyDown}
             rows={3}
             required
           />
@@ -90,15 +133,17 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
               className="input-field mt-1.5"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
+              onKeyDown={handleFieldKeyDown}
               required
             />
           </label>
+          {error && <p className="text-sm text-app-danger">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-secondary" onClick={resetForm}>
               Cancel
             </button>
-            <button type="submit" className="btn btn-primary">
-              {editing ? 'Update task' : 'Save task'}
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? 'Saving...' : editing ? 'Update task' : 'Save task'}
             </button>
           </div>
         </form>
@@ -121,13 +166,18 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
 
       {completed.length > 0 && (
         <div className="mt-6 border-t border-app-border pt-4">
-          <button
-            type="button"
-            className="w-full cursor-pointer text-left text-sm font-medium text-app-text-muted hover:text-app-text"
-            onClick={() => setShowCompleted(!showCompleted)}
-          >
-            {showCompleted ? '▲' : '▼'} Completed ({completed.length})
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              className="cursor-pointer text-left text-sm font-medium text-app-text-muted hover:text-app-text"
+              onClick={() => setShowCompleted(!showCompleted)}
+            >
+              {showCompleted ? '▲' : '▼'} Completed ({completed.length})
+            </button>
+            <button type="button" className="btn btn-small btn-secondary" onClick={handleClearCompleted}>
+              Clear completed
+            </button>
+          </div>
           {showCompleted && (
             <div className="mt-2 space-y-2">
               {completed.map((task) => (

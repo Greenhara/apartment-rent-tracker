@@ -75,6 +75,7 @@ async function syncToProperty(entry: LedgerEntry) {
           topic: entry.description || 'Expense',
           body: '',
           amount: entry.amount,
+          category: entry.category,
         },
       ],
     });
@@ -129,7 +130,9 @@ export async function assignLedgerEntry(entry: LedgerEntry, propertyId: string) 
 
 export async function updateLedgerEntry(
   oldEntry: LedgerEntry,
-  updates: Partial<Pick<LedgerEntry, 'amount' | 'description' | 'year' | 'month' | 'propertyId'>>,
+  updates: Partial<
+    Pick<LedgerEntry, 'amount' | 'description' | 'year' | 'month' | 'propertyId' | 'category'>
+  >,
 ) {
   if (oldEntry.propertyId) {
     await unsyncFromProperty(oldEntry);

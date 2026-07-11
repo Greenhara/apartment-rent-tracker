@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   orderBy,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -66,4 +67,12 @@ export async function toggleTaskComplete(
     completed,
     completedAt: completed ? new Date().toISOString() : null,
   });
+}
+
+export async function clearCompletedTasks(propertyId: string, taskIds: string[]) {
+  const batch = writeBatch(db);
+  taskIds.forEach((taskId) => {
+    batch.delete(doc(db, 'properties', propertyId, 'tasks', taskId));
+  });
+  return batch.commit();
 }

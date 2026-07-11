@@ -91,14 +91,16 @@ export function getAvailableMonths(
 ): number[] {
   const end = trackingEndDate(fromDate, monthsAhead);
   const endYear = end.getFullYear();
-  const endMonth = end.getMonth() + 1;
   const startYear = earliest.getFullYear();
   const startMonth = earliest.getMonth() + 1;
 
-  const from = year === startYear ? startMonth : 1;
-  let to = 12;
-  if (year === endYear) to = endMonth;
   if (year > endYear) return [];
+
+  // Once a year is selectable at all, show every month in it (Jan-Dec) —
+  // the "+monthsAhead" horizon only limits which *years* appear, not how
+  // much of a selected year is browsable.
+  const from = year === startYear ? startMonth : 1;
+  const to = 12;
 
   const months: number[] = [];
   for (let m = from; m <= to; m++) {

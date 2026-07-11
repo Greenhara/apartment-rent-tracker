@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import type { LedgerType, Property } from '../types';
+import type { Category, LedgerType, Property } from '../types';
 import { addLedgerEntry } from '../services/ledger';
 import { monthShortLabel } from '../utils/months';
+import CategorySelect from './CategorySelect';
 
 interface LedgerInlineFormProps {
   type: LedgerType;
   properties: Property[];
+  categories: Category[];
   selectedYear: number;
   selectedMonth: number;
   availableYears: number[];
@@ -17,6 +19,7 @@ interface LedgerInlineFormProps {
 export function LedgerInlineForm({
   type,
   properties,
+  categories,
   selectedYear,
   selectedMonth,
   availableYears,
@@ -27,6 +30,7 @@ export function LedgerInlineForm({
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [propertyId, setPropertyId] = useState('');
+  const [categoryId, setCategoryId] = useState('');
   const [entryYear, setEntryYear] = useState(selectedYear);
   const [entryMonth, setEntryMonth] = useState(selectedMonth);
   const monthsForYear = getMonthsForYear(entryYear);
@@ -42,6 +46,7 @@ export function LedgerInlineForm({
       year: entryYear,
       month: entryMonth,
       propertyId: propertyId || null,
+      category: categoryId || undefined,
     });
     onSaved();
     onClose();
@@ -111,6 +116,13 @@ export function LedgerInlineForm({
             </option>
           ))}
         </select>
+        <CategorySelect
+          categories={categories}
+          type={type}
+          value={categoryId}
+          onChange={setCategoryId}
+          className="min-w-[140px] flex-1"
+        />
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-small btn-secondary" onClick={onClose}>

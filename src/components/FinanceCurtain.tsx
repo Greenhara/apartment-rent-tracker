@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import type { ChartSlice } from '../utils/financeStats';
+import type { MonthlyTrendPoint } from '../utils/financeTrend';
 import { formatCurrency } from '../utils/months';
+import TrendChart from './TrendChart';
 
 interface FinanceCurtainProps {
   open: boolean;
   onToggle: () => void;
-  incomeSlices: ChartSlice[];
-  expenseSlices: ChartSlice[];
+  trendData: MonthlyTrendPoint[];
+  trendTitle: string;
+  incomeByProperty: ChartSlice[];
+  expenseByProperty: ChartSlice[];
+  incomeByCategory: ChartSlice[];
+  expenseByCategory: ChartSlice[];
   overviewSlices: ChartSlice[];
 }
 
@@ -50,10 +57,18 @@ function DonutChart({ data, title }: { data: ChartSlice[]; title: string }) {
 export default function FinanceCurtain({
   open,
   onToggle,
-  incomeSlices,
-  expenseSlices,
+  trendData,
+  trendTitle,
+  incomeByProperty,
+  expenseByProperty,
+  incomeByCategory,
+  expenseByCategory,
   overviewSlices,
 }: FinanceCurtainProps) {
+  const [groupBy, setGroupBy] = useState<'property' | 'category'>('property');
+  const incomeSlices = groupBy === 'property' ? incomeByProperty : incomeByCategory;
+  const expenseSlices = groupBy === 'property' ? expenseByProperty : expenseByCategory;
+
   return (
     <div className="border-t border-app-border/50 pt-3">
       <button
@@ -66,10 +81,33 @@ export default function FinanceCurtain({
       </button>
 
       {open && (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
-          <DonutChart data={incomeSlices} title="Income by property" />
-          <DonutChart data={expenseSlices} title="Expenses by property" />
-          <DonutChart data={overviewSlices} title="Income vs expenses" />
+        <div className="mt-4 space-y-4">
+          <TrendChart data={trendData} title={trendTitle} />
+
+          <div className="flex justify-center">
+            <div className="flex rounded-xl border border-app-border p-1">
+              <button
+                type="button"
+                className={`btn btn-small rounded-lg ${groupBy === 'property' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setGroupBy('property')}
+              >
+                By property
+              </button>
+              <button
+                type="button"
+                className={`btn btn-small rounded-lg ${groupBy === 'category' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={() => setGroupBy('category')}
+              >
+                By category
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <DonutChart data={incomeSlices} title={groupBy === 'property' ? 'Income by property' : 'Income by category'} />
+            <DonutChart data={expenseSlices} title={groupBy === 'property' ? 'Expenses by property' : 'Expenses by category'} />
+            <DonutChart data={overviewSlices} title="Income vs expenses" />
+          </div>
         </div>
       )}
     </div>

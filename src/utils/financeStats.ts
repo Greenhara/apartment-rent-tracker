@@ -1,21 +1,11 @@
 import type { LedgerEntry, MonthlyRecord, PeriodMode, Property } from '../types';
+import { COLORS } from './chartColors';
 
 export interface ChartSlice {
   name: string;
   value: number;
   color: string;
 }
-
-const COLORS = [
-  '#7a8f76',
-  '#a3b5a0',
-  '#8a9687',
-  '#c4a86a',
-  '#7a9a72',
-  '#6b5e4f',
-  '#c47a6a',
-  '#5c7cfa',
-];
 
 function sumRecordExpenses(record: MonthlyRecord): number {
   return record.expenses.reduce((s, e) => s + e.amount, 0);
