@@ -6,6 +6,10 @@ export function monthKey(year: number, month: number): string {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
 
+export function toDateKey(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
 export function monthLabel(year: number, month: number): string {
   return new Date(year, month - 1, 1).toLocaleDateString('en-US', {
     month: 'long',

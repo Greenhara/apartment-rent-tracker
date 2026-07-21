@@ -94,3 +94,12 @@ export interface Category {
   color: string;
   createdAt: string;
 }
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  body: string;
+  date: string;
+  propertyId: string | null;
+  createdAt: string;
+}

@@ -18,6 +18,7 @@ export default function Layout() {
   });
 
   const isDashboard = location.pathname === '/';
+  const isCalendar = location.pathname === '/calendar';
   const year = new Date().getFullYear();
 
   return (
@@ -46,6 +47,12 @@ export default function Layout() {
               className={`btn btn-small ${isDashboard ? 'header-nav-active' : 'btn-ghost'}`}
             >
               Dashboard
+            </Link>
+            <Link
+              to="/calendar"
+              className={`btn btn-small ${isCalendar ? 'header-nav-active' : 'btn-ghost'}`}
+            >
+              Calendar
             </Link>
             <button type="button" className="btn btn-small btn-ghost" onClick={handleLogout}>
               Log out
