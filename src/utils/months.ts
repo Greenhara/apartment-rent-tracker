@@ -96,18 +96,15 @@ export function getAvailableMonths(
   const end = trackingEndDate(fromDate, monthsAhead);
   const endYear = end.getFullYear();
   const startYear = earliest.getFullYear();
-  const startMonth = earliest.getMonth() + 1;
 
-  if (year > endYear) return [];
+  if (year > endYear || year < startYear) return [];
 
   // Once a year is selectable at all, show every month in it (Jan-Dec) —
-  // the "+monthsAhead" horizon only limits which *years* appear, not how
-  // much of a selected year is browsable.
-  const from = year === startYear ? startMonth : 1;
-  const to = 12;
-
+  // the "+monthsAhead" horizon (and the earliest property's year) only
+  // limits which *years* appear, not how much of a selected year is
+  // browsable. Months before a property existed simply show $0.
   const months: number[] = [];
-  for (let m = from; m <= to; m++) {
+  for (let m = 1; m <= 12; m++) {
     months.push(m);
   }
   return months;

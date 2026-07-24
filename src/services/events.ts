@@ -17,7 +17,20 @@ const col = collection(db, 'events');
 export function subscribeEvents(callback: (events: CalendarEvent[]) => void): Unsubscribe {
   const q = query(col, orderBy('date'));
   return onSnapshot(q, (snap) => {
-    const events = snap.docs.map((d) => ({ id: d.id, ...d.data() } as CalendarEvent));
+    const events = snap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        title: data.title ?? '',
+        body: data.body ?? '',
+        date: data.date,
+        allDay: data.allDay ?? true,
+        startTime: data.startTime ?? null,
+        endTime: data.endTime ?? null,
+        propertyId: data.propertyId ?? null,
+        createdAt: data.createdAt,
+      } as CalendarEvent;
+    });
     callback(events);
   });
 }

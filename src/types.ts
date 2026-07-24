@@ -100,6 +100,11 @@ export interface CalendarEvent {
   title: string;
   body: string;
   date: string;
+  allDay: boolean;
+  startTime: string | null;
+  endTime: string | null;
   propertyId: string | null;
   createdAt: string;
 }
+
+export type CalendarViewMode = 'day' | 'week' | 'month' | 'year';

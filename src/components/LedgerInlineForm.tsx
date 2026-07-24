@@ -75,54 +75,66 @@ export function LedgerInlineForm({
         onChange={(e) => setDescription(e.target.value)}
       />
       <div className="flex flex-wrap gap-2">
-        <select
-          className="input-field w-auto py-2 text-sm"
-          value={entryMonth}
-          onChange={(e) => setEntryMonth(Number(e.target.value))}
-        >
-          {monthsForYear.map((m) => (
-            <option key={m} value={m}>
-              {monthShortLabel(m)}
-            </option>
-          ))}
-        </select>
-        <select
-          className="input-field w-auto py-2 text-sm"
-          value={entryYear}
-          onChange={(e) => {
-            const y = Number(e.target.value);
-            setEntryYear(y);
-            const months = getMonthsForYear(y);
-            if (!months.includes(entryMonth)) {
-              setEntryMonth(months[months.length - 1] ?? 1);
-            }
-          }}
-        >
-          {availableYears.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
-        <select
-          className="input-field min-w-[140px] flex-1 py-2 text-sm"
-          value={propertyId}
-          onChange={(e) => setPropertyId(e.target.value)}
-        >
-          <option value="">General</option>
-          {properties.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        <CategorySelect
-          categories={categories}
-          type={type}
-          value={categoryId}
-          onChange={setCategoryId}
-          className="min-w-[140px] flex-1"
-        />
+        <label className="block text-xs font-medium text-app-text-muted">
+          Month
+          <select
+            className="input-field mt-1 w-auto py-2 text-sm"
+            value={entryMonth}
+            onChange={(e) => setEntryMonth(Number(e.target.value))}
+          >
+            {monthsForYear.map((m) => (
+              <option key={m} value={m}>
+                {monthShortLabel(m)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-xs font-medium text-app-text-muted">
+          Year
+          <select
+            className="input-field mt-1 w-auto py-2 text-sm"
+            value={entryYear}
+            onChange={(e) => {
+              const y = Number(e.target.value);
+              setEntryYear(y);
+              const months = getMonthsForYear(y);
+              if (!months.includes(entryMonth)) {
+                setEntryMonth(months[months.length - 1] ?? 1);
+              }
+            }}
+          >
+            {availableYears.map((y) => (
+              <option key={y} value={y}>
+                {y}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-[140px] flex-1 text-xs font-medium text-app-text-muted">
+          Property
+          <select
+            className="input-field mt-1 w-full py-2 text-sm"
+            value={propertyId}
+            onChange={(e) => setPropertyId(e.target.value)}
+          >
+            <option value="">General</option>
+            {properties.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-[140px] flex-1 text-xs font-medium text-app-text-muted">
+          Category
+          <CategorySelect
+            categories={categories}
+            type={type}
+            value={categoryId}
+            onChange={setCategoryId}
+            className="mt-1 w-full"
+          />
+        </label>
       </div>
       <div className="flex gap-2">
         <button type="button" className="btn btn-small btn-secondary" onClick={onClose}>

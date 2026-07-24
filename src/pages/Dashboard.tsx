@@ -53,7 +53,7 @@ export default function Dashboard() {
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [showForm, setShowForm] = useState(false);
-  const [curtainOpen, setCurtainOpen] = useState(false);
+  const [curtainOpen, setCurtainOpen] = useState(true);
   const [addingType, setAddingType] = useState<LedgerType | null>(null);
 
   const now = new Date();
