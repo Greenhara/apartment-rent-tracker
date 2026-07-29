@@ -3,6 +3,7 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   onSnapshot,
@@ -75,7 +76,7 @@ async function syncToProperty(entry: LedgerEntry) {
           topic: entry.description || 'Expense',
           body: '',
           amount: entry.amount,
-          category: entry.category,
+          ...(entry.category ? { category: entry.category } : {}),
         },
       ],
     });
@@ -138,9 +139,17 @@ export async function updateLedgerEntry(
     await unsyncFromProperty(oldEntry);
   }
 
-  await updateDoc(doc(db, 'ledger', oldEntry.id), updates);
+  // Firestore rejects `undefined`; an explicit undefined category means "clear it".
+  const payload: Record<string, unknown> = { ...updates };
+  if ('category' in updates && updates.category === undefined) {
+    payload.category = deleteField();
+  }
+  await updateDoc(doc(db, 'ledger', oldEntry.id), payload);
 
   const newEntry: LedgerEntry = { ...oldEntry, ...updates };
+  if ('category' in updates && updates.category === undefined) {
+    delete newEntry.category;
+  }
 
   if (newEntry.propertyId) {
     await syncToProperty(newEntry);

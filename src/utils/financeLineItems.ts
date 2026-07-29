@@ -14,6 +14,7 @@ export interface FinanceLineItem {
   year: number;
   month: number;
   source: LineItemSource;
+  category?: string;
   ledgerEntry?: LedgerEntry;
   recordPropertyId?: string;
   expenseId?: string;
@@ -80,6 +81,7 @@ export function buildIncomeLineItems(
       year: e.year,
       month: e.month,
       source: 'ledger',
+      category: e.category,
       ledgerEntry: e,
     });
   });
@@ -112,6 +114,7 @@ export function buildExpenseLineItems(
           year: r.year,
           month: r.month,
           source: 'property-expense',
+          category: exp.category,
           recordPropertyId: p.id,
           expenseId: exp.id,
           ledgerEntry: ledgerEntries.find((le) => le.id === exp.id),
@@ -134,6 +137,7 @@ export function buildExpenseLineItems(
       year: e.year,
       month: e.month,
       source: 'ledger',
+      category: e.category,
       ledgerEntry: e,
     });
   });

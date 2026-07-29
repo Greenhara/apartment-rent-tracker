@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { subscribeProperties } from '../services/properties';
 import { subscribeMonthlyRecords } from '../services/monthlyRecords';
 import { subscribeLedger } from '../services/ledger';
@@ -262,6 +262,8 @@ export default function Dashboard() {
     setSelectedMonth(currentMonth);
   };
 
+  const toggleCurtain = useCallback(() => setCurtainOpen((o) => !o), []);
+
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -366,6 +368,7 @@ export default function Dashboard() {
               />
             )}
             <FinanceLineItemList
+              categories={categories}
               items={incomeLineItems}
               properties={properties}
               availableYears={availableYears}
@@ -394,6 +397,7 @@ export default function Dashboard() {
               />
             )}
             <FinanceLineItemList
+              categories={categories}
               items={expenseLineItems}
               properties={properties}
               availableYears={availableYears}
@@ -408,6 +412,7 @@ export default function Dashboard() {
               {formatCurrency(stats.net)}
             </span>
             <FinanceLineItemList
+              categories={categories}
               items={netLineItems}
               properties={properties}
               availableYears={availableYears}
@@ -420,7 +425,7 @@ export default function Dashboard() {
 
         <FinanceCurtain
           open={curtainOpen}
-          onToggle={() => setCurtainOpen(!curtainOpen)}
+          onToggle={toggleCurtain}
           trendData={trendData}
           trendTitle={`Income, expenses & net — ${selectedYear}`}
           incomeByProperty={incomeByProperty}

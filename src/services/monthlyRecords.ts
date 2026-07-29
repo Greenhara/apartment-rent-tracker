@@ -109,9 +109,15 @@ export async function updatePropertyExpense(
   patch: Partial<MonthlyExpense>,
 ) {
   const record = await getOrCreateMonthlyRecord(propertyId, year, month);
-  const expenses = record.expenses.map((e) =>
-    e.id === expenseId ? { ...e, ...patch } : e,
-  );
+  const expenses = record.expenses.map((e) => {
+    if (e.id !== expenseId) return e;
+    // Firestore rejects `undefined` values; dropping the key clears the field.
+    const merged: Record<string, unknown> = { ...e, ...patch };
+    Object.keys(merged).forEach((k) => {
+      if (merged[k] === undefined) delete merged[k];
+    });
+    return merged as unknown as MonthlyExpense;
+  });
   await saveMonthlyRecord(propertyId, year, month, { ...record, expenses });
 }
 

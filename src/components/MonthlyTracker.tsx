@@ -149,7 +149,7 @@ function MonthRow({
       topic: expTopic.trim() || 'Expense',
       body: expBody.trim(),
       amount: parseFloat(expAmount) || 0,
-      category: expCategory || undefined,
+      ...(expCategory ? { category: expCategory } : {}),
     };
     onUpdate({ expenses: [...record.expenses, expense] });
     setExpTopic('');

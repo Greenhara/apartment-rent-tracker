@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import type { ChartSlice } from '../utils/financeStats';
 import type { MonthlyTrendPoint } from '../utils/financeTrend';
@@ -54,7 +54,7 @@ function DonutChart({ data, title }: { data: ChartSlice[]; title: string }) {
   );
 }
 
-export default function FinanceCurtain({
+function FinanceCurtain({
   open,
   onToggle,
   trendData,
@@ -114,4 +114,5 @@ export default function FinanceCurtain({
   );
 }
 
+export default memo(FinanceCurtain);
 export { LedgerInlineForm } from './LedgerInlineForm';

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   LineChart,
   Line,
@@ -16,7 +17,7 @@ interface TrendChartProps {
   title: string;
 }
 
-export default function TrendChart({ data, title }: TrendChartProps) {
+function TrendChart({ data, title }: TrendChartProps) {
   const hasData = data.some((d) => d.income > 0 || d.expenses > 0);
 
   return (
@@ -43,3 +44,5 @@ export default function TrendChart({ data, title }: TrendChartProps) {
     </div>
   );
 }
+
+export default memo(TrendChart);

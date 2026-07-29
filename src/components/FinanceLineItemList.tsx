@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FinanceLineItem } from '../utils/financeLineItems';
-import type { Property } from '../types';
+import type { Category, Property } from '../types';
 import { assignLedgerEntry, deleteLedgerEntry, updateLedgerEntry } from '../services/ledger';
 import {
   setPropertyIncome,
@@ -11,10 +11,13 @@ import {
 import { deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { formatCurrency, monthShortLabel } from '../utils/months';
+import AssignSelect, { decodeAssignment, encodeAssignment } from './AssignSelect';
+import CategorySelect from './CategorySelect';
 
 interface FinanceLineItemListProps {
   items: FinanceLineItem[];
   properties: Property[];
+  categories: Category[];
   availableYears: number[];
   getMonthsForYear: (year: number) => number[];
   emptyMessage: string;
@@ -24,6 +27,7 @@ interface FinanceLineItemListProps {
 export default function FinanceLineItemList({
   items,
   properties,
+  categories,
   availableYears,
   getMonthsForYear,
   emptyMessage,
@@ -42,6 +46,7 @@ export default function FinanceLineItemList({
           key={item.id}
           item={item}
           properties={properties}
+          categories={categories}
           availableYears={availableYears}
           getMonthsForYear={getMonthsForYear}
           editing={editingId === item.id}
@@ -57,6 +62,7 @@ export default function FinanceLineItemList({
 function FinanceLineItemRow({
   item,
   properties,
+  categories,
   availableYears,
   getMonthsForYear,
   editing,
@@ -66,6 +72,7 @@ function FinanceLineItemRow({
 }: {
   item: FinanceLineItem;
   properties: Property[];
+  categories: Category[];
   availableYears: number[];
   getMonthsForYear: (year: number) => number[];
   editing: boolean;
@@ -77,7 +84,8 @@ function FinanceLineItemRow({
   const [title, setTitle] = useState(item.title);
   const [entryYear, setEntryYear] = useState(item.year);
   const [entryMonth, setEntryMonth] = useState(item.month);
-  const [targetPropertyId, setTargetPropertyId] = useState(item.propertyId ?? '');
+  const [assign, setAssign] = useState(encodeAssignment(item.propertyId, item.category ?? null));
+  const [expenseCategory, setExpenseCategory] = useState(item.category ?? '');
   const isIncome = item.type === 'income';
 
   const handleDelete = async () => {
@@ -117,12 +125,14 @@ function FinanceLineItemRow({
             if (!value || value <= 0) return;
 
             if (item.source === 'ledger' && item.ledgerEntry) {
+              const { propertyId, categoryId } = decodeAssignment(assign);
               await updateLedgerEntry(item.ledgerEntry, {
                 amount: value,
                 description: title.trim(),
                 year: entryYear,
                 month: entryMonth,
-                propertyId: targetPropertyId || null,
+                propertyId,
+                category: categoryId ?? undefined,
               });
             } else if (item.source === 'property-income' && item.recordPropertyId) {
               await setPropertyIncome(item.recordPropertyId, entryYear, entryMonth, value);
@@ -130,16 +140,8 @@ function FinanceLineItemRow({
               await updatePropertyExpense(item.recordPropertyId, item.year, item.month, item.expenseId, {
                 topic: title.trim() || 'Expense',
                 amount: value,
+                category: expenseCategory || undefined,
               });
-              if (targetPropertyId && targetPropertyId !== item.recordPropertyId) {
-                await movePropertyExpense(
-                  item.recordPropertyId,
-                  targetPropertyId,
-                  item.year,
-                  item.month,
-                  item.expenseId,
-                );
-              }
             }
             onSaved();
           }}
@@ -157,12 +159,25 @@ function FinanceLineItemRow({
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
-            <select className="input-field min-w-0 flex-1 py-1 text-xs" value={targetPropertyId} onChange={(e) => setTargetPropertyId(e.target.value)}>
-              <option value="">General</option>
-              {properties.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
+            {item.source === 'ledger' && (
+              <AssignSelect
+                properties={properties}
+                categories={categories}
+                type={item.type}
+                value={assign}
+                onChange={setAssign}
+                className="min-w-0 flex-1 py-1 text-xs"
+              />
+            )}
+            {item.source === 'property-expense' && (
+              <CategorySelect
+                categories={categories}
+                type="expense"
+                value={expenseCategory}
+                onChange={setExpenseCategory}
+                className="min-w-0 flex-1 py-1 text-xs"
+              />
+            )}
           </div>
           <div className="flex gap-1">
             <button type="button" className="btn btn-small btn-secondary" onClick={onCancelEdit}>Cancel</button>

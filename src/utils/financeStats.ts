@@ -1,5 +1,5 @@
 import type { LedgerEntry, MonthlyRecord, PeriodMode, Property } from '../types';
-import { COLORS } from './chartColors';
+import { COLORS, EXPENSE_COLORS } from './chartColors';
 
 export interface ChartSlice {
   name: string;
@@ -79,7 +79,7 @@ export function buildExpenseByProperty(
       }
     });
     if (total > 0) {
-      slices.push({ name: p.name, value: total, color: COLORS[colorIdx++ % COLORS.length] });
+      slices.push({ name: p.name, value: total, color: EXPENSE_COLORS[colorIdx++ % EXPENSE_COLORS.length] });
     }
   });
 
@@ -91,7 +91,7 @@ export function buildExpenseByProperty(
     }
   });
   if (general > 0) {
-    slices.push({ name: 'General', value: general, color: COLORS[colorIdx++ % COLORS.length] });
+    slices.push({ name: 'General', value: general, color: EXPENSE_COLORS[colorIdx++ % EXPENSE_COLORS.length] });
   }
 
   return slices;
