@@ -37,6 +37,19 @@ export function getPaymentStatus(
   return status;
 }
 
+// Income sources (deposits, dividends…) have no rent/utilities — status is
+// simply whether the month's income has been recorded yet.
+export function getSourceStatus(
+  record: MonthlyRecord,
+  year: number,
+  month: number,
+  now = new Date(),
+): PaymentStatus {
+  if (record.income > 0) return 'complete';
+  if (isFutureMonth(year, month, now)) return 'upcoming';
+  return 'pending';
+}
+
 export const STATUS_STYLES: Record<
   PaymentStatus,
   { border: string; bg: string; badge: string; label: string }

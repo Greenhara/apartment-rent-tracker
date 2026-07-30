@@ -25,23 +25,25 @@ export default function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="app-header">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <Link
-              to="/"
-              className="block truncate text-lg font-semibold tracking-tight sm:text-xl"
-            >
-              Rent Tracker
-            </Link>
-            <p className="truncate text-xs opacity-80 sm:text-sm">{currentMonth}</p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="min-w-0">
+              <Link
+                to="/"
+                className="block truncate text-lg font-semibold tracking-tight sm:text-xl"
+              >
+                Rent Tracker
+              </Link>
+              <p className="truncate text-xs opacity-80 sm:text-sm">{currentMonth}</p>
+            </div>
+            <ThemeToggle />
             {user?.email && (
               <span className="hidden max-w-[120px] truncate text-sm opacity-80 md:inline lg:max-w-[180px]">
                 {user.email}
               </span>
             )}
-            <ThemeToggle />
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             <Link
               to="/"
               className={`btn btn-small ${isDashboard ? 'header-nav-active' : 'btn-ghost'}`}

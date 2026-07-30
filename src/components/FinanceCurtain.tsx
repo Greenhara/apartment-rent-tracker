@@ -30,16 +30,16 @@ function DonutChart({ data, title }: { data: ChartSlice[]; title: string }) {
   return (
     <div className="rounded-xl bg-app-surface-muted p-3">
       <p className="mb-2 text-center text-sm font-medium text-app-text">{title}</p>
-      <ResponsiveContainer width="100%" height={200}>
-        <PieChart>
+      <ResponsiveContainer width="100%" height={260}>
+        <PieChart margin={{ bottom: 8 }}>
           <Pie
             data={data}
             dataKey="value"
             nameKey="name"
             cx="50%"
-            cy="50%"
-            innerRadius={45}
-            outerRadius={75}
+            cy="42%"
+            innerRadius={42}
+            outerRadius={70}
             paddingAngle={2}
           >
             {data.map((entry) => (
@@ -47,7 +47,7 @@ function DonutChart({ data, title }: { data: ChartSlice[]; title: string }) {
             ))}
           </Pie>
           <Tooltip formatter={(v) => formatCurrency(Number(v))} />
-          <Legend />
+          <Legend iconSize={10} wrapperStyle={{ fontSize: 12, lineHeight: '20px' }} />
         </PieChart>
       </ResponsiveContainer>
     </div>

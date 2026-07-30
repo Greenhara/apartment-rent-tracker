@@ -17,7 +17,9 @@ const col = collection(db, 'properties');
 export function subscribeProperties(callback: (properties: Property[]) => void): Unsubscribe {
   const q = query(col, orderBy('name'));
   return onSnapshot(q, (snap) => {
-    const properties = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Property));
+    const properties = snap.docs.map(
+      (d) => ({ id: d.id, kind: 'property', ...d.data() } as Property),
+    );
     callback(properties);
   });
 }

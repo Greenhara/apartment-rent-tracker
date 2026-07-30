@@ -8,8 +8,11 @@ export const UTILITY_LABELS: Record<UtilityType, string> = {
   trash: 'Trash',
 };
 
+export type PropertyKind = 'property' | 'source';
+
 export interface Property {
   id: string;
+  kind: PropertyKind;
   name: string;
   building: string;
   monthlyRent: number;

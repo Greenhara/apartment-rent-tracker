@@ -134,14 +134,21 @@ export default function PropertyDetail() {
           />
         ) : (
           <div className="space-y-2 text-sm text-app-text-muted sm:text-base">
+            {property.kind !== 'source' && (
+              <>
+                <p>
+                  <span className="font-medium text-app-text">Building:</span> {property.building}
+                </p>
+                <p>
+                  <span className="font-medium text-app-text">Tenant:</span>{' '}
+                  {property.tenantName || '—'}
+                </p>
+              </>
+            )}
             <p>
-              <span className="font-medium text-app-text">Building:</span> {property.building}
-            </p>
-            <p>
-              <span className="font-medium text-app-text">Tenant:</span> {property.tenantName || '—'}
-            </p>
-            <p>
-              <span className="font-medium text-app-text">Default rent:</span>{' '}
+              <span className="font-medium text-app-text">
+                {property.kind === 'source' ? 'Expected monthly:' : 'Default rent:'}
+              </span>{' '}
               {formatCurrency(property.monthlyRent)}
             </p>
           </div>
@@ -174,6 +181,7 @@ export default function PropertyDetail() {
 
       <MonthlyTracker
         propertyId={property.id}
+        kind={property.kind}
         createdAt={property.createdAt}
         records={records}
         categories={categories}

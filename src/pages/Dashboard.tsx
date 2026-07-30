@@ -3,7 +3,15 @@ import { subscribeProperties } from '../services/properties';
 import { subscribeMonthlyRecords } from '../services/monthlyRecords';
 import { subscribeLedger } from '../services/ledger';
 import { subscribeCategories } from '../services/categories';
-import type { Property, MonthlyRecord, LedgerEntry, Category, PeriodMode, LedgerType } from '../types';
+import type {
+  Property,
+  PropertyKind,
+  MonthlyRecord,
+  LedgerEntry,
+  Category,
+  PeriodMode,
+  LedgerType,
+} from '../types';
 import PropertyCard from '../components/PropertyCard';
 import PropertyForm from '../components/PropertyForm';
 import FinanceCurtain from '../components/FinanceCurtain';
@@ -52,7 +60,7 @@ export default function Dashboard() {
   const [allRecords, setAllRecords] = useState<Record<string, MonthlyRecord[]>>({});
   const [ledgerEntries, setLedgerEntries] = useState<LedgerEntry[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
-  const [showForm, setShowForm] = useState(false);
+  const [addingKind, setAddingKind] = useState<PropertyKind | null>(null);
   const [curtainOpen, setCurtainOpen] = useState(true);
   const [addingType, setAddingType] = useState<LedgerType | null>(null);
 
@@ -249,7 +257,7 @@ export default function Dashboard() {
 
   const handleAdd = async (data: Omit<Property, 'id'>) => {
     await addProperty(data);
-    setShowForm(false);
+    setAddingKind(null);
   };
 
   const isViewingCurrent =
@@ -271,18 +279,34 @@ export default function Dashboard() {
           <h1 className="text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">Dashboard</h1>
           <p className="mt-1 text-sm text-app-text-muted">Overview of your properties</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setShowForm(!showForm)}>
-          {showForm ? 'Cancel' : '+ Add property'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setAddingKind(addingKind === 'property' ? null : 'property')}
+          >
+            {addingKind === 'property' ? 'Cancel' : '+ Add property'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setAddingKind(addingKind === 'source' ? null : 'source')}
+          >
+            {addingKind === 'source' ? 'Cancel' : '+ Add income source'}
+          </button>
+        </div>
       </div>
 
-      {showForm && (
+      {addingKind && (
         <div className="card mb-6">
-          <h2 className="section-title mb-4">New property</h2>
+          <h2 className="section-title mb-4">
+            {addingKind === 'source' ? 'New income source' : 'New property'}
+          </h2>
           <PropertyForm
+            kind={addingKind}
             onSubmit={handleAdd}
-            onCancel={() => setShowForm(false)}
-            submitLabel="Add property"
+            onCancel={() => setAddingKind(null)}
+            submitLabel={addingKind === 'source' ? 'Add income source' : 'Add property'}
           />
         </div>
       )}
@@ -436,41 +460,53 @@ export default function Dashboard() {
         />
       </div>
 
-      <h2 className="section-title mb-4">Properties ({properties.length})</h2>
-      {properties.length === 0 ? (
-        <p className="text-sm text-app-text-muted italic">No properties yet. Add your first apartment above.</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {properties.map((p) => {
-            if (periodMode === 'year') {
-              const totals = getYearTotals(p.id, selectedYear);
-              return (
-                <PropertyCard
-                  key={p.id}
-                  property={p}
-                  periodLabel={`${selectedYear}`}
-                  incomeAmount={totals.income}
-                  viewYear={currentYear}
-                  viewMonth={currentMonth}
-                  currentMonthRecord={getMonthRecord(p.id, currentYear, currentMonth)}
-                />
-              );
-            }
-            const record = getMonthRecord(p.id, selectedYear, selectedMonth);
-            return (
-              <PropertyCard
-                key={p.id}
-                property={p}
-                periodLabel={periodLabel}
-                incomeAmount={record?.income ?? 0}
-                viewYear={selectedYear}
-                viewMonth={selectedMonth}
-                currentMonthRecord={record}
-              />
-            );
-          })}
-        </div>
-      )}
+      {(['property', 'source'] as PropertyKind[]).map((kind) => {
+        const list = properties.filter((p) => p.kind === kind);
+        if (kind === 'source' && list.length === 0) return null;
+        return (
+          <div key={kind} className="mb-8">
+            <h2 className="section-title mb-4">
+              {kind === 'property' ? `Properties (${list.length})` : `Income sources (${list.length})`}
+            </h2>
+            {list.length === 0 ? (
+              <p className="text-sm text-app-text-muted italic">
+                No properties yet. Add your first apartment above.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {list.map((p) => {
+                  if (periodMode === 'year') {
+                    const totals = getYearTotals(p.id, selectedYear);
+                    return (
+                      <PropertyCard
+                        key={p.id}
+                        property={p}
+                        periodLabel={`${selectedYear}`}
+                        incomeAmount={totals.income}
+                        viewYear={currentYear}
+                        viewMonth={currentMonth}
+                        currentMonthRecord={getMonthRecord(p.id, currentYear, currentMonth)}
+                      />
+                    );
+                  }
+                  const record = getMonthRecord(p.id, selectedYear, selectedMonth);
+                  return (
+                    <PropertyCard
+                      key={p.id}
+                      property={p}
+                      periodLabel={periodLabel}
+                      incomeAmount={record?.income ?? 0}
+                      viewYear={selectedYear}
+                      viewMonth={selectedMonth}
+                      currentMonthRecord={record}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

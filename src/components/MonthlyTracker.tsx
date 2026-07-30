@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { Category, MonthlyRecord, MonthlyExpense, UtilityType } from '../types';
+import type { Category, MonthlyRecord, MonthlyExpense, PropertyKind, UtilityType } from '../types';
 import { UTILITY_LABELS } from '../types';
 import { generateMonths, formatCurrency, isFutureMonth } from '../utils/months';
 import {
   getPaymentStatus,
+  getSourceStatus,
   STATUS_STYLES,
   allUtilitiesPaid,
   setAllUtilities,
@@ -13,6 +14,7 @@ import CategorySelect from './CategorySelect';
 
 interface MonthlyTrackerProps {
   propertyId: string;
+  kind: PropertyKind;
   createdAt: string;
   records: MonthlyRecord[];
   categories: Category[];
@@ -22,6 +24,7 @@ const UTILITIES: UtilityType[] = ['electric', 'water', 'gas', 'internet', 'trash
 
 export default function MonthlyTracker({
   propertyId,
+  kind,
   createdAt,
   records,
   categories,
@@ -53,11 +56,15 @@ export default function MonthlyTracker({
     await saveMonthlyRecord(propertyId, year, month, { ...current, ...patch });
   };
 
+  const isSource = kind === 'source';
+
   return (
     <section className="card mb-6">
-      <h2 className="section-title">Monthly payments</h2>
+      <h2 className="section-title">{isSource ? 'Monthly income' : 'Monthly payments'}</h2>
       <p className="mt-1 mb-5 text-sm text-app-text-muted">
-        Orange = due · Blue = in progress · Green = all paid · Gray = upcoming
+        {isSource
+          ? 'Orange = not received yet · Green = received · Gray = upcoming'
+          : 'Orange = due · Blue = in progress · Green = all paid · Gray = upcoming'}
       </p>
       <div className="flex flex-col gap-3">
         {pastAndCurrent.map(({ year, month, label }) => (
@@ -66,6 +73,7 @@ export default function MonthlyTracker({
             label={label}
             year={year}
             month={month}
+            isSource={isSource}
             record={getRecord(year, month)}
             onUpdate={(patch) => update(year, month, patch)}
             categories={categories}
@@ -90,6 +98,7 @@ export default function MonthlyTracker({
                   label={label}
                   year={year}
                   month={month}
+                  isSource={isSource}
                   record={getRecord(year, month)}
                   onUpdate={(patch) => update(year, month, patch)}
                   categories={categories}
@@ -107,6 +116,7 @@ function MonthRow({
   label,
   year,
   month,
+  isSource,
   record,
   onUpdate,
   categories,
@@ -114,6 +124,7 @@ function MonthRow({
   label: string;
   year: number;
   month: number;
+  isSource: boolean;
   record: MonthlyRecord;
   onUpdate: (patch: Partial<MonthlyRecord>) => void;
   categories: Category[];
@@ -130,7 +141,7 @@ function MonthRow({
     setIncomeDraft(record.income ? String(record.income) : '');
   }, [record.income]);
 
-  const status = getPaymentStatus(record, year, month);
+  const status = isSource ? getSourceStatus(record, year, month) : getPaymentStatus(record, year, month);
   const styles = STATUS_STYLES[status];
   const totalExpenses = record.expenses.reduce((sum, e) => sum + e.amount, 0);
   const utilitiesAllPaid = allUtilitiesPaid(record);
@@ -186,16 +197,18 @@ function MonthRow({
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium text-app-text">{label}</span>
             <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles.badge}`}>
-              {styles.label}
+              {isSource && status === 'complete' ? 'Received' : styles.label}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={toggleRentPaid}
-            className={`rent-toggle ${record.rentPaid ? 'rent-toggle-paid' : 'rent-toggle-unpaid'}`}
-          >
-            {record.rentPaid ? '✓ Rent paid' : 'Mark rent paid'}
-          </button>
+          {!isSource && (
+            <button
+              type="button"
+              onClick={toggleRentPaid}
+              className={`rent-toggle ${record.rentPaid ? 'rent-toggle-paid' : 'rent-toggle-unpaid'}`}
+            >
+              {record.rentPaid ? '✓ Rent paid' : 'Mark rent paid'}
+            </button>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
@@ -229,33 +242,35 @@ function MonthRow({
             <span className="mt-1 block text-xs text-app-text-muted">Press Enter to save</span>
           </label>
 
-          <div>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium text-app-text">Utilities paid by tenant</p>
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={utilitiesAllPaid}
-                  onChange={(e) => onUpdate({ utilities: setAllUtilities(e.target.checked) })}
-                />
-                <span>All paid</span>
-              </label>
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-2">
-              {UTILITIES.map((util) => (
-                <label key={util} className="check-row">
+          {!isSource && (
+            <div>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-app-text">Utilities paid by tenant</p>
+                <label className="check-row">
                   <input
                     type="checkbox"
-                    checked={record.utilities[util]}
-                    onChange={(e) =>
-                      onUpdate({ utilities: { ...record.utilities, [util]: e.target.checked } })
-                    }
+                    checked={utilitiesAllPaid}
+                    onChange={(e) => onUpdate({ utilities: setAllUtilities(e.target.checked) })}
                   />
-                  <span>{UTILITY_LABELS[util]}</span>
+                  <span>All paid</span>
                 </label>
-              ))}
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {UTILITIES.map((util) => (
+                  <label key={util} className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={record.utilities[util]}
+                      onChange={(e) =>
+                        onUpdate({ utilities: { ...record.utilities, [util]: e.target.checked } })
+                      }
+                    />
+                    <span>{UTILITY_LABELS[util]}</span>
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="border-t border-app-border/60 pt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
