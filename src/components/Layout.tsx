@@ -37,7 +37,7 @@ export default function Layout() {
             </div>
             <ThemeToggle />
             {user?.email && (
-              <span className="hidden max-w-[120px] truncate text-sm opacity-80 md:inline lg:max-w-[180px]">
+              <span className="header-chip hidden max-w-[180px] truncate rounded-full px-2.5 py-1 text-xs md:inline">
                 {user.email}
               </span>
             )}

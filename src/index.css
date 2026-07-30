@@ -151,6 +151,14 @@
     @apply bg-app-highlight text-app-text;
   }
 
+  .app-header .header-chip {
+    @apply bg-white/15 text-white/90;
+  }
+
+  [data-theme='minimal'] .app-header .header-chip {
+    @apply bg-app-highlight text-app-text-muted;
+  }
+
   .btn-small {
     @apply rounded-lg px-3 py-1.5 text-sm;
   }
