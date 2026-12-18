@@ -3,7 +3,7 @@ import { colorForIndex } from '../../utils/chartColors';
 
 export interface CalendarTaskItem {
   task: PropertyTask;
-  propertyId: string;
+  propertyId: string | null;
 }
 
 export interface DayContent {

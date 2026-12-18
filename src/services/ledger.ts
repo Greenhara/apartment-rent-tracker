@@ -33,6 +33,7 @@ async function getOrCreateRecord(propertyId: string, year: number, month: number
       year,
       month,
       rentPaid: data.rentPaid ?? false,
+      rentIncomeAmount: data.rentIncomeAmount ?? 0,
       income: data.income ?? 0,
       utilities: data.utilities ?? {
         electric: false,
@@ -50,6 +51,7 @@ async function getOrCreateRecord(propertyId: string, year: number, month: number
     year,
     month,
     rentPaid: false,
+    rentIncomeAmount: 0,
     income: 0,
     utilities: { electric: false, water: false, gas: false, internet: false, trash: false },
     expenses: [],

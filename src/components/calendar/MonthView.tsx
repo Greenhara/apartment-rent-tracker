@@ -10,6 +10,7 @@ interface MonthViewProps {
   selectedDate: string;
   todayDate: string;
   onSelectDate: (date: string) => void;
+  onDoubleClickDate: (date: string) => void;
   compact?: boolean;
 }
 
@@ -24,6 +25,7 @@ export default function MonthView({
   selectedDate,
   todayDate,
   onSelectDate,
+  onDoubleClickDate,
   compact = false,
 }: MonthViewProps) {
   const firstWeekday = new Date(year, month - 1, 1).getDay();
@@ -55,13 +57,15 @@ export default function MonthView({
           const chips = [
             ...content.events.map((e) => ({
               id: e.id,
-              label: e.title,
+              label: `${e.completed ? '✓ ' : ''}${e.title}`,
               color: colorForEvent(propertyColorMap, e.propertyId),
+              completed: e.completed,
             })),
             ...content.tasks.map((t) => ({
               id: t.task.id,
               label: t.task.body || t.task.topic,
               color: TASK_COLOR,
+              completed: false,
             })),
           ];
           const isToday = key === todayDate;
@@ -72,6 +76,7 @@ export default function MonthView({
               type="button"
               key={key}
               onClick={() => onSelectDate(key)}
+              onDoubleClick={() => onDoubleClickDate(key)}
               className={`flex flex-col items-start gap-0.5 rounded-lg border p-1 text-left transition sm:p-1.5 ${
                 compact ? 'min-h-[24px] sm:min-h-[30px]' : 'min-h-[56px] sm:min-h-[88px]'
               } ${
@@ -97,7 +102,7 @@ export default function MonthView({
                   {chips.slice(0, maxChips).map((chip) => (
                     <span
                       key={chip.id}
-                      className="w-full truncate rounded px-1 py-0.5 text-[10px] text-white"
+                      className={`w-full truncate rounded px-1 py-0.5 text-[10px] text-white ${chip.completed ? 'opacity-50' : ''}`}
                       style={{ backgroundColor: chip.color }}
                     >
                       {chip.label}

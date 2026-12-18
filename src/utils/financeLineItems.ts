@@ -1,7 +1,7 @@
 import type { LedgerEntry, MonthlyRecord, PeriodMode, Property } from '../types';
 import { monthShortLabel } from './months';
 
-export type LineItemSource = 'ledger' | 'property-income' | 'property-expense';
+export type LineItemSource = 'ledger' | 'property-income' | 'property-rent' | 'property-expense';
 
 export interface FinanceLineItem {
   id: string;
@@ -18,6 +18,7 @@ export interface FinanceLineItem {
   ledgerEntry?: LedgerEntry;
   recordPropertyId?: string;
   expenseId?: string;
+  linkedIncomeTotal?: number;
 }
 
 function inPeriod(
@@ -50,12 +51,36 @@ export function buildIncomeLineItems(
   properties.forEach((p) => {
     (allRecords[p.id] ?? []).forEach((r) => {
       if (!inPeriod(r.year, r.month, selectedYear, selectedMonth, periodMode)) return;
-      if (r.income <= 0) return;
+      const linkedIncomeTotal = ledgerEntries.reduce(
+        (sum, entry) => sum + (
+          entry.type === 'income' && entry.propertyId === p.id &&
+          entry.year === r.year && entry.month === r.month ? entry.amount : 0
+        ),
+        0,
+      );
+      const rentIncomeAmount = r.rentIncomeAmount ?? 0;
+      if (rentIncomeAmount > 0) {
+        items.push({
+          id: `rent-${p.id}-${r.year}-${r.month}`,
+          type: 'income',
+          amount: rentIncomeAmount,
+          title: 'Rent received',
+          subtitle: p.name,
+          propertyId: p.id,
+          propertyName: p.name,
+          year: r.year,
+          month: r.month,
+          source: 'property-rent',
+          recordPropertyId: p.id,
+        });
+      }
+      const manualIncome = Math.max(0, r.income - linkedIncomeTotal - rentIncomeAmount);
+      if (manualIncome <= 0) return;
       items.push({
         id: `income-${p.id}-${r.year}-${r.month}`,
         type: 'income',
-        amount: r.income,
-        title: 'Property income',
+        amount: manualIncome,
+        title: 'Manual property income',
         subtitle: p.name,
         propertyId: p.id,
         propertyName: p.name,
@@ -63,21 +88,22 @@ export function buildIncomeLineItems(
         month: r.month,
         source: 'property-income',
         recordPropertyId: p.id,
+        linkedIncomeTotal,
       });
     });
   });
 
   ledgerEntries.forEach((e) => {
-    if (e.type !== 'income' || e.propertyId) return;
+    if (e.type !== 'income') return;
     if (!inPeriod(e.year, e.month, selectedYear, selectedMonth, periodMode)) return;
     items.push({
       id: `ledger-${e.id}`,
       type: 'income',
       amount: e.amount,
       title: e.description || 'General income',
-      subtitle: 'General',
-      propertyId: null,
-      propertyName: 'General',
+      subtitle: e.propertyId ? properties.find((p) => p.id === e.propertyId)?.name : 'General',
+      propertyId: e.propertyId,
+      propertyName: e.propertyId ? properties.find((p) => p.id === e.propertyId)?.name ?? 'Property' : 'General',
       year: e.year,
       month: e.month,
       source: 'ledger',

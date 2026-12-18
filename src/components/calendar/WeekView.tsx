@@ -12,7 +12,9 @@ interface WeekViewProps {
   selectedDate: string;
   todayDate: string;
   onSelectDate: (date: string) => void;
+  onDoubleClickDate: (date: string) => void;
   onSelectEvent: (event: CalendarEvent) => void;
+  onSelectTimeSlot: (date: string, startTime: string, endTime: string) => void;
 }
 
 export default function WeekView({
@@ -22,7 +24,9 @@ export default function WeekView({
   selectedDate,
   todayDate,
   onSelectDate,
+  onDoubleClickDate,
   onSelectEvent,
+  onSelectTimeSlot,
 }: WeekViewProps) {
   const days = getWeekDays(date);
 
@@ -39,6 +43,7 @@ export default function WeekView({
               type="button"
               key={key}
               onClick={() => onSelectDate(key)}
+              onDoubleClick={() => onDoubleClickDate(key)}
               className={`flex-1 rounded-lg py-1 text-center text-xs font-medium transition ${
                 isSelected ? 'bg-app-accent/10' : 'hover:bg-app-highlight'
               }`}
@@ -79,9 +84,11 @@ export default function WeekView({
           return (
             <DayColumn
               key={key}
+              date={d}
               content={content}
               propertyColorMap={propertyColorMap}
               onSelectEvent={onSelectEvent}
+              onSelectTimeSlot={onSelectTimeSlot}
             />
           );
         })}

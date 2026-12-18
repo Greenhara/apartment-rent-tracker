@@ -9,9 +9,10 @@ interface DayViewProps {
   itemsByDate: Record<string, DayContent>;
   propertyColorMap: Record<string, string>;
   onSelectEvent: (event: CalendarEvent) => void;
+  onSelectTimeSlot: (date: string, startTime: string, endTime: string) => void;
 }
 
-export default function DayView({ date, itemsByDate, propertyColorMap, onSelectEvent }: DayViewProps) {
+export default function DayView({ date, itemsByDate, propertyColorMap, onSelectEvent, onSelectTimeSlot }: DayViewProps) {
   const key = toDateKey(date.getFullYear(), date.getMonth() + 1, date.getDate());
   const content = itemsByDate[key] ?? EMPTY_DAY;
 
@@ -23,7 +24,7 @@ export default function DayView({ date, itemsByDate, propertyColorMap, onSelectE
       </div>
       <div className="mt-2 flex">
         <HourGutter />
-        <DayColumn content={content} propertyColorMap={propertyColorMap} onSelectEvent={onSelectEvent} />
+        <DayColumn date={date} content={content} propertyColorMap={propertyColorMap} onSelectEvent={onSelectEvent} onSelectTimeSlot={onSelectTimeSlot} />
       </div>
     </div>
   );

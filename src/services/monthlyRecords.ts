@@ -3,6 +3,7 @@ import {
   doc,
   setDoc,
   getDoc,
+  runTransaction,
   onSnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -29,6 +30,7 @@ export async function getOrCreateMonthlyRecord(
       year,
       month,
       rentPaid: data.rentPaid ?? false,
+      rentIncomeAmount: data.rentIncomeAmount ?? 0,
       income: data.income ?? 0,
       utilities: data.utilities ?? {
         electric: false,
@@ -46,10 +48,72 @@ export async function getOrCreateMonthlyRecord(
     year,
     month,
     rentPaid: false,
+    rentIncomeAmount: 0,
     income: 0,
     utilities: { electric: false, water: false, gas: false, internet: false, trash: false },
     expenses: [],
   };
+}
+
+export async function setPropertyRentPaid(
+  propertyId: string,
+  year: number,
+  month: number,
+  rentPaid: boolean,
+  monthlyRent: number,
+) {
+  await updateRentPayment(propertyId, year, month, rentPaid, monthlyRent, false);
+}
+
+export async function setAllPropertyPaymentsPaid(
+  propertyId: string,
+  year: number,
+  month: number,
+  paid: boolean,
+  monthlyRent: number,
+) {
+  await updateRentPayment(propertyId, year, month, paid, monthlyRent, true);
+}
+
+async function updateRentPayment(
+  propertyId: string,
+  year: number,
+  month: number,
+  rentPaid: boolean,
+  monthlyRent: number,
+  updateUtilities: boolean,
+) {
+  const ref = recordDoc(propertyId, year, month);
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    const data = snapshot.data();
+    const currentIncome = data?.income ?? 0;
+    const currentRentIncome = data?.rentIncomeAmount ?? 0;
+    const nextRentIncome = rentPaid ? monthlyRent : 0;
+    const nextIncome = Math.max(
+      0,
+      Math.round((currentIncome - currentRentIncome + nextRentIncome) * 100) / 100,
+    );
+
+    const updated: Record<string, unknown> = {
+      propertyId,
+      year,
+      month,
+      rentPaid,
+      rentIncomeAmount: nextRentIncome,
+      income: nextIncome,
+    };
+    if (updateUtilities) {
+      updated.utilities = {
+        electric: rentPaid,
+        water: rentPaid,
+        gas: rentPaid,
+        internet: rentPaid,
+        trash: rentPaid,
+      };
+    }
+    transaction.set(ref, updated, { merge: true });
+  });
 }
 
 export function subscribeMonthlyRecords(
@@ -66,6 +130,7 @@ export function subscribeMonthlyRecords(
         year: data.year,
         month: data.month,
         rentPaid: data.rentPaid ?? false,
+        rentIncomeAmount: data.rentIncomeAmount ?? 0,
         income: data.income ?? 0,
         utilities: data.utilities ?? {
           electric: false,
@@ -135,19 +200,39 @@ export async function deletePropertyExpense(
 export async function movePropertyExpense(
   fromPropertyId: string,
   toPropertyId: string,
-  year: number,
-  month: number,
+  fromYear: number,
+  fromMonth: number,
+  toYear: number,
+  toMonth: number,
   expenseId: string,
+  patch: Partial<MonthlyExpense> = {},
 ) {
-  const fromRecord = await getOrCreateMonthlyRecord(fromPropertyId, year, month);
+  const fromRecord = await getOrCreateMonthlyRecord(fromPropertyId, fromYear, fromMonth);
   const expense = fromRecord.expenses.find((e) => e.id === expenseId);
   if (!expense) return;
+  const updatedExpense = { ...expense, ...patch };
+  Object.keys(updatedExpense).forEach((key) => {
+    if (updatedExpense[key as keyof MonthlyExpense] === undefined) {
+      delete (updatedExpense as unknown as Record<string, unknown>)[key];
+    }
+  });
 
-  await deletePropertyExpense(fromPropertyId, year, month, expenseId);
+  if (fromPropertyId === toPropertyId && fromYear === toYear && fromMonth === toMonth) {
+    await saveMonthlyRecord(fromPropertyId, fromYear, fromMonth, {
+      ...fromRecord,
+      expenses: fromRecord.expenses.map((e) => e.id === expenseId ? updatedExpense : e),
+    });
+    return;
+  }
 
-  const toRecord = await getOrCreateMonthlyRecord(toPropertyId, year, month);
-  await saveMonthlyRecord(toPropertyId, year, month, {
+  await saveMonthlyRecord(fromPropertyId, fromYear, fromMonth, {
+    ...fromRecord,
+    expenses: fromRecord.expenses.filter((e) => e.id !== expenseId),
+  });
+
+  const toRecord = await getOrCreateMonthlyRecord(toPropertyId, toYear, toMonth);
+  await saveMonthlyRecord(toPropertyId, toYear, toMonth, {
     ...toRecord,
-    expenses: [...toRecord.expenses, expense],
+    expenses: [...toRecord.expenses, updatedExpense],
   });
 }

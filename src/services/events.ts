@@ -23,6 +23,7 @@ export function subscribeEvents(callback: (events: CalendarEvent[]) => void): Un
         id: d.id,
         title: data.title ?? '',
         body: data.body ?? '',
+        completed: data.completed ?? false,
         date: data.date,
         allDay: data.allDay ?? true,
         startTime: data.startTime ?? null,

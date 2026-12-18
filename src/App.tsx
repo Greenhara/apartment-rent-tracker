@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import PropertyDetail from './pages/PropertyDetail';
 import Calendar from './pages/Calendar';
+import Tasks from './pages/Tasks';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -42,6 +43,7 @@ function AppRoutes() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/property/:id" element={<PropertyDetail />} />
         <Route path="/calendar" element={<Calendar />} />
+        <Route path="/tasks" element={<Tasks />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

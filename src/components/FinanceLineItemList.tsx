@@ -4,12 +4,11 @@ import type { Category, Property } from '../types';
 import { assignLedgerEntry, deleteLedgerEntry, updateLedgerEntry } from '../services/ledger';
 import {
   setPropertyIncome,
+  setPropertyRentPaid,
   updatePropertyExpense,
   deletePropertyExpense,
   movePropertyExpense,
 } from '../services/monthlyRecords';
-import { deleteDoc, doc } from 'firebase/firestore';
-import { db } from '../firebase';
 import { formatCurrency, monthShortLabel } from '../utils/months';
 import AssignSelect, { decodeAssignment, encodeAssignment } from './AssignSelect';
 import CategorySelect from './CategorySelect';
@@ -92,10 +91,9 @@ function FinanceLineItemRow({
     if (item.source === 'ledger' && item.ledgerEntry) {
       await deleteLedgerEntry(item.ledgerEntry);
     } else if (item.source === 'property-income' && item.recordPropertyId) {
-      await setPropertyIncome(item.recordPropertyId, item.year, item.month, 0);
-      if (item.ledgerEntry) {
-        await deleteDoc(doc(db, 'ledger', item.ledgerEntry.id));
-      }
+      await setPropertyIncome(item.recordPropertyId, item.year, item.month, item.linkedIncomeTotal ?? 0);
+    } else if (item.source === 'property-rent' && item.recordPropertyId) {
+      await setPropertyRentPaid(item.recordPropertyId, item.year, item.month, false, 0);
     } else if (item.source === 'property-expense' && item.recordPropertyId && item.expenseId) {
       await deletePropertyExpense(item.recordPropertyId, item.year, item.month, item.expenseId);
       if (item.ledgerEntry) {
@@ -109,7 +107,15 @@ function FinanceLineItemRow({
     if (item.source === 'ledger' && item.ledgerEntry) {
       await assignLedgerEntry(item.ledgerEntry, toPropertyId);
     } else if (item.source === 'property-expense' && item.recordPropertyId && item.expenseId) {
-      await movePropertyExpense(item.recordPropertyId, toPropertyId, item.year, item.month, item.expenseId);
+      await movePropertyExpense(
+        item.recordPropertyId,
+        toPropertyId,
+        item.year,
+        item.month,
+        item.year,
+        item.month,
+        item.expenseId,
+      );
     }
   };
 
@@ -135,30 +141,54 @@ function FinanceLineItemRow({
                 category: categoryId ?? undefined,
               });
             } else if (item.source === 'property-income' && item.recordPropertyId) {
-              await setPropertyIncome(item.recordPropertyId, entryYear, entryMonth, value);
+              await setPropertyIncome(item.recordPropertyId, item.year, item.month, value + (item.linkedIncomeTotal ?? 0));
+            } else if (item.source === 'property-rent' && item.recordPropertyId) {
+              await setPropertyRentPaid(item.recordPropertyId, item.year, item.month, true, value);
             } else if (item.source === 'property-expense' && item.recordPropertyId && item.expenseId) {
-              await updatePropertyExpense(item.recordPropertyId, item.year, item.month, item.expenseId, {
-                topic: title.trim() || 'Expense',
+              const expenseUpdates = {
+                description: title.trim() || 'Expense',
                 amount: value,
+                year: entryYear,
+                month: entryMonth,
                 category: expenseCategory || undefined,
-              });
+              };
+              if (item.ledgerEntry) {
+                await updateLedgerEntry(item.ledgerEntry, expenseUpdates);
+              } else if (entryYear !== item.year || entryMonth !== item.month) {
+                await movePropertyExpense(
+                  item.recordPropertyId,
+                  item.recordPropertyId,
+                  item.year,
+                  item.month,
+                  entryYear,
+                  entryMonth,
+                  item.expenseId,
+                  { topic: expenseUpdates.description, amount: value, category: expenseCategory || undefined },
+                );
+              } else {
+                await updatePropertyExpense(item.recordPropertyId, item.year, item.month, item.expenseId, {
+                  topic: expenseUpdates.description,
+                  amount: value,
+                  category: expenseCategory || undefined,
+                });
+              }
             }
             onSaved();
           }}
         >
           <input className="input-number py-1.5 text-sm" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input className="input-field py-1.5 text-sm" value={title} onChange={(e) => setTitle(e.target.value)} />
+          {item.source !== 'property-income' && item.source !== 'property-rent' && <input className="input-field py-1.5 text-sm" value={title} onChange={(e) => setTitle(e.target.value)} />}
           <div className="flex flex-wrap gap-1">
-            <select className="input-field w-auto py-1 text-xs" value={entryMonth} onChange={(e) => setEntryMonth(Number(e.target.value))}>
+            {item.source !== 'property-income' && item.source !== 'property-rent' && <select className="input-field w-auto py-1 text-xs" value={entryMonth} onChange={(e) => setEntryMonth(Number(e.target.value))}>
               {monthsForYear.map((m) => (
                 <option key={m} value={m}>{monthShortLabel(m)}</option>
               ))}
-            </select>
-            <select className="input-field w-auto py-1 text-xs" value={entryYear} onChange={(e) => setEntryYear(Number(e.target.value))}>
+            </select>}
+            {item.source !== 'property-income' && item.source !== 'property-rent' && <select className="input-field w-auto py-1 text-xs" value={entryYear} onChange={(e) => setEntryYear(Number(e.target.value))}>
               {availableYears.map((y) => (
                 <option key={y} value={y}>{y}</option>
               ))}
-            </select>
+            </select>}
             {item.source === 'ledger' && (
               <AssignSelect
                 properties={properties}

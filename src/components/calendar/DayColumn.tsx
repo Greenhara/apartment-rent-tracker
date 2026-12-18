@@ -7,15 +7,19 @@ import {
   parseTimeToMinutes,
   layoutDayEvents,
 } from '../../utils/calendarLayout';
+import { toDateKey } from '../../utils/months';
 import { colorForEvent, TASK_COLOR, type DayContent } from './types';
 
 interface DayColumnProps {
+  date: Date;
   content: DayContent;
   propertyColorMap: Record<string, string>;
   onSelectEvent: (event: CalendarEvent) => void;
+  onSelectTimeSlot: (date: string, startTime: string, endTime: string) => void;
 }
 
-export default function DayColumn({ content, propertyColorMap, onSelectEvent }: DayColumnProps) {
+export default function DayColumn({ date, content, propertyColorMap, onSelectEvent, onSelectTimeSlot }: DayColumnProps) {
+  const dateKey = toDateKey(date.getFullYear(), date.getMonth() + 1, date.getDate());
   const timedEvents = content.events.filter((e) => !e.allDay && e.startTime && e.endTime);
   const laidOut = layoutDayEvents(
     timedEvents.map((e) => ({
@@ -27,7 +31,16 @@ export default function DayColumn({ content, propertyColorMap, onSelectEvent }: 
   );
 
   return (
-    <div className="relative flex-1 border-l border-app-border">
+    <div
+      className="relative flex-1 border-l border-app-border"
+      onClick={(e) => {
+        const bounds = e.currentTarget.getBoundingClientRect();
+        const hour = Math.max(0, Math.min(23, Math.floor((e.clientY - bounds.top) / HOUR_HEIGHT)));
+        const startTime = `${String(hour).padStart(2, '0')}:00`;
+        const endTime = hour === 23 ? '23:59' : `${String(hour + 1).padStart(2, '0')}:00`;
+        onSelectTimeSlot(dateKey, startTime, endTime);
+      }}
+    >
       {HOURS.map((h) => (
         <div key={h} style={{ height: HOUR_HEIGHT }} className="border-b border-app-border/40" />
       ))}
@@ -36,7 +49,10 @@ export default function DayColumn({ content, propertyColorMap, onSelectEvent }: 
         <button
           type="button"
           key={item.id}
-          onClick={() => onSelectEvent(item.event)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectEvent(item.event);
+          }}
           className="absolute overflow-hidden rounded px-1.5 py-0.5 text-left text-[11px] text-white shadow-sm"
           style={{
             top: (item.startMin / 60) * HOUR_HEIGHT,
@@ -44,9 +60,10 @@ export default function DayColumn({ content, propertyColorMap, onSelectEvent }: 
             left: `${item.offsetIndex * 10}%`,
             width: `${100 - item.offsetIndex * 10}%`,
             backgroundColor: colorForEvent(propertyColorMap, item.event.propertyId),
+            opacity: item.event.completed ? 0.5 : 1,
           }}
         >
-          <span className="block truncate font-medium">{item.event.title}</span>
+          <span className="block truncate font-medium">{item.event.completed ? '✓ ' : ''}{item.event.title}</span>
           <span className="block truncate opacity-90">{formatTime12h(item.event.startTime as string)}</span>
         </button>
       ))}
@@ -65,9 +82,10 @@ export function AllDayCell({ content, propertyColorMap, onSelectEvent }: AllDayC
     .filter((e) => e.allDay)
     .map((e) => ({
       id: e.id,
-      label: e.title,
+      label: `${e.completed ? '✓ ' : ''}${e.title}`,
       color: colorForEvent(propertyColorMap, e.propertyId),
       event: e,
+      completed: e.completed,
     }));
   const taskChips = content.tasks.map((t) => ({
     id: t.task.id,
@@ -82,7 +100,7 @@ export function AllDayCell({ content, propertyColorMap, onSelectEvent }: AllDayC
           type="button"
           key={chip.id}
           onClick={() => onSelectEvent(chip.event)}
-          className="block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] text-white"
+          className={`block w-full truncate rounded px-1.5 py-0.5 text-left text-[11px] text-white ${chip.completed ? 'opacity-50' : ''}`}
           style={{ backgroundColor: chip.color }}
         >
           {chip.label}
@@ -91,7 +109,7 @@ export function AllDayCell({ content, propertyColorMap, onSelectEvent }: AllDayC
       {taskChips.map((chip) => (
         <Link
           key={chip.id}
-          to={`/property/${chip.propertyId}`}
+          to={chip.propertyId ? `/property/${chip.propertyId}` : '/tasks'}
           className="block truncate rounded px-1.5 py-0.5 text-[11px] text-white"
           style={{ backgroundColor: TASK_COLOR }}
         >

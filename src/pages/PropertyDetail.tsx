@@ -182,6 +182,7 @@ export default function PropertyDetail() {
       <MonthlyTracker
         propertyId={property.id}
         kind={property.kind}
+        monthlyRent={property.monthlyRent}
         createdAt={property.createdAt}
         records={records}
         categories={categories}

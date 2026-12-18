@@ -9,6 +9,7 @@ interface YearViewProps {
   selectedDate: string;
   todayDate: string;
   onSelectDate: (date: string) => void;
+  onDoubleClickDate: (date: string) => void;
   onDrillDown: () => void;
 }
 
@@ -19,6 +20,7 @@ export default function YearView({
   selectedDate,
   todayDate,
   onSelectDate,
+  onDoubleClickDate,
   onDrillDown,
 }: YearViewProps) {
   return (
@@ -35,6 +37,7 @@ export default function YearView({
             propertyColorMap={propertyColorMap}
             selectedDate={selectedDate}
             todayDate={todayDate}
+            onDoubleClickDate={onDoubleClickDate}
             onSelectDate={(date) => {
               onSelectDate(date);
               onDrillDown();

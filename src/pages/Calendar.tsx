@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { Property, PropertyTask, CalendarEvent, CalendarViewMode } from '../types';
 import { subscribeProperties } from '../services/properties';
-import { subscribeTasks } from '../services/tasks';
+import { subscribeSharedTasks, subscribeTasks } from '../services/tasks';
 import { subscribeEvents } from '../services/events';
 import MonthView from '../components/calendar/MonthView';
 import WeekView from '../components/calendar/WeekView';
@@ -10,13 +10,13 @@ import DayView from '../components/calendar/DayView';
 import YearView from '../components/calendar/YearView';
 import EventForm from '../components/calendar/EventForm';
 import { buildPropertyColorMap, colorForEvent, EMPTY_DAY, type DayContent } from '../components/calendar/types';
-import { toDateKey, monthLabel } from '../utils/months';
+import { toDateKey, monthLabel, isPastDate } from '../utils/months';
 import { addDays, addMonths, addYears, formatDateRangeShort, formatTime12h, getWeekDays } from '../utils/calendarLayout';
 
 const VIEWS: CalendarViewMode[] = ['day', 'week', 'month', 'year'];
 
 function isOverdueDeadline(deadline: string): boolean {
-  return new Date(deadline + 'T00:00:00') < new Date();
+  return isPastDate(deadline);
 }
 
 export default function Calendar() {
@@ -29,13 +29,16 @@ export default function Calendar() {
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [tasksByProperty, setTasksByProperty] = useState<Record<string, PropertyTask[]>>({});
+  const [sharedTasks, setSharedTasks] = useState<PropertyTask[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [newEventTime, setNewEventTime] = useState<{ startTime: string; endTime: string } | null>(null);
 
   useEffect(() => subscribeProperties(setProperties), []);
   useEffect(() => subscribeEvents(setEvents), []);
+  useEffect(() => subscribeSharedTasks(setSharedTasks), []);
 
   useEffect(() => {
     const unsubs: (() => void)[] = [];
@@ -52,14 +55,17 @@ export default function Calendar() {
   const propertyName = (id: string | null) => properties.find((p) => p.id === id)?.name ?? 'General';
 
   const activeTasks = useMemo(() => {
-    const list: { task: PropertyTask; propertyId: string }[] = [];
+    const list: { task: PropertyTask; propertyId: string | null }[] = [];
     properties.forEach((p) => {
       (tasksByProperty[p.id] ?? []).forEach((t) => {
         if (!t.completed) list.push({ task: t, propertyId: p.id });
       });
     });
+    sharedTasks.forEach((task) => {
+      if (!task.completed) list.push({ task, propertyId: null });
+    });
     return list;
-  }, [properties, tasksByProperty]);
+  }, [properties, tasksByProperty, sharedTasks]);
 
   const itemsByDate = useMemo(() => {
     const map: Record<string, DayContent> = {};
@@ -106,6 +112,19 @@ export default function Calendar() {
 
   const openNewEvent = () => {
     setEditingEvent(null);
+    setNewEventTime(null);
+    setFormOpen(true);
+  };
+  const openNewEventForDate = (date: string) => {
+    handleSelectDate(date);
+    setEditingEvent(null);
+    setNewEventTime(null);
+    setFormOpen(true);
+  };
+  const openNewEventForTime = (date: string, startTime: string, endTime: string) => {
+    handleSelectDate(date);
+    setEditingEvent(null);
+    setNewEventTime({ startTime, endTime });
     setFormOpen(true);
   };
   const openEditEvent = (event: CalendarEvent) => {
@@ -115,6 +134,7 @@ export default function Calendar() {
   const closeForm = () => {
     setFormOpen(false);
     setEditingEvent(null);
+    setNewEventTime(null);
   };
 
   const headerLabel = useMemo(() => {
@@ -192,6 +212,7 @@ export default function Calendar() {
             selectedDate={selectedDate}
             todayDate={todayKey}
             onSelectDate={handleSelectDate}
+            onDoubleClickDate={openNewEventForDate}
           />
         )}
         {view === 'year' && (
@@ -202,6 +223,7 @@ export default function Calendar() {
             selectedDate={selectedDate}
             todayDate={todayKey}
             onSelectDate={handleSelectDate}
+            onDoubleClickDate={openNewEventForDate}
             onDrillDown={() => setView('month')}
           />
         )}
@@ -213,7 +235,9 @@ export default function Calendar() {
             selectedDate={selectedDate}
             todayDate={todayKey}
             onSelectDate={handleSelectDate}
+            onDoubleClickDate={openNewEventForDate}
             onSelectEvent={openEditEvent}
+            onSelectTimeSlot={openNewEventForTime}
           />
         )}
         {view === 'day' && (
@@ -222,6 +246,7 @@ export default function Calendar() {
             itemsByDate={itemsByDate}
             propertyColorMap={propertyColorMap}
             onSelectEvent={openEditEvent}
+            onSelectTimeSlot={openNewEventForTime}
           />
         )}
       </div>
@@ -246,10 +271,10 @@ export default function Calendar() {
                 type="button"
                 key={event.id}
                 onClick={() => openEditEvent(event)}
-                className="flex w-full items-start justify-between gap-3 rounded-xl border border-app-border bg-app-surface-muted p-3 text-left transition hover:bg-app-highlight"
+                className={`flex w-full items-start justify-between gap-3 rounded-xl border border-app-border p-3 text-left transition hover:bg-app-highlight ${event.completed ? 'bg-app-surface opacity-60' : 'bg-app-surface-muted'}`}
               >
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-app-text">{event.title}</p>
+                  <p className="text-sm font-medium text-app-text">{event.completed ? '✓ ' : ''}{event.title}</p>
                   {event.body && <p className="mt-0.5 text-sm text-app-text-muted">{event.body}</p>}
                   <span className="mt-1 block text-xs text-app-text-muted">
                     {event.allDay
@@ -271,7 +296,7 @@ export default function Calendar() {
               return (
                 <Link
                   key={task.id}
-                  to={`/property/${propertyId}`}
+              to={propertyId ? `/property/${propertyId}` : '/tasks'}
                   className={`block rounded-xl border p-3 transition hover:-translate-y-0.5 ${
                     overdue ? 'border-app-danger/40 bg-red-50/50' : 'border-app-border bg-app-surface-muted'
                   }`}
@@ -290,7 +315,15 @@ export default function Calendar() {
       )}
 
       {formOpen && (
-        <EventForm properties={properties} initialDate={selectedDate} editing={editingEvent} onClose={closeForm} />
+        <EventForm
+          properties={properties}
+          initialDate={selectedDate}
+          initialStartTime={newEventTime?.startTime}
+          initialEndTime={newEventTime?.endTime}
+          initialAllDay={newEventTime ? false : undefined}
+          editing={editingEvent}
+          onClose={closeForm}
+        />
       )}
     </div>
   );

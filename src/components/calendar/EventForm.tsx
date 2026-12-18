@@ -5,17 +5,21 @@ import { addEvent, updateEvent, deleteEvent } from '../../services/events';
 interface EventFormProps {
   properties: Property[];
   initialDate: string;
+  initialStartTime?: string;
+  initialEndTime?: string;
+  initialAllDay?: boolean;
   editing: CalendarEvent | null;
   onClose: () => void;
 }
 
-export default function EventForm({ properties, initialDate, editing, onClose }: EventFormProps) {
+export default function EventForm({ properties, initialDate, initialStartTime, initialEndTime, initialAllDay, editing, onClose }: EventFormProps) {
   const [title, setTitle] = useState(editing?.title ?? '');
   const [body, setBody] = useState(editing?.body ?? '');
+  const [completed, setCompleted] = useState(editing?.completed ?? false);
   const [date, setDate] = useState(editing?.date ?? initialDate);
-  const [allDay, setAllDay] = useState(editing?.allDay ?? true);
-  const [startTime, setStartTime] = useState(editing?.startTime ?? '09:00');
-  const [endTime, setEndTime] = useState(editing?.endTime ?? '10:00');
+  const [allDay, setAllDay] = useState(editing?.allDay ?? initialAllDay ?? true);
+  const [startTime, setStartTime] = useState(editing?.startTime ?? initialStartTime ?? '09:00');
+  const [endTime, setEndTime] = useState(editing?.endTime ?? initialEndTime ?? '10:00');
   const [propertyId, setPropertyId] = useState(editing?.propertyId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -40,6 +44,7 @@ export default function EventForm({ properties, initialDate, editing, onClose }:
       const data = {
         title: title.trim(),
         body: body.trim(),
+        completed,
         date,
         allDay,
         startTime: allDay ? null : startTime,
@@ -117,6 +122,11 @@ export default function EventForm({ properties, initialDate, editing, onClose }:
             onKeyDown={handleFieldKeyDown}
             rows={2}
           />
+
+          <label className="check-row">
+            <input type="checkbox" checked={completed} onChange={(e) => setCompleted(e.target.checked)} />
+            <span>Completed</span>
+          </label>
 
           <label className="block text-xs font-medium text-app-text-muted">
             Date

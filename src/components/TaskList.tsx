@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { PropertyTask } from '../types';
+import { isPastDate } from '../utils/months';
 import {
   addTask,
   updateTask,
@@ -9,15 +10,34 @@ import {
 } from '../services/tasks';
 
 interface TaskListProps {
-  propertyId: string;
+  propertyId: string | null;
   tasks: PropertyTask[];
+  title?: string;
+  showAddButton?: boolean;
+  addButtonLabel?: string;
+  onCreateTask?: (body: string, deadline: string) => Promise<unknown>;
+  onUpdateTask?: (taskId: string, data: Partial<Omit<PropertyTask, 'id' | 'propertyId'>>) => Promise<unknown>;
+  onDeleteTask?: (taskId: string) => Promise<unknown>;
+  onToggleTask?: (taskId: string, completed: boolean) => Promise<unknown>;
+  onClearCompleted?: (taskIds: string[]) => Promise<unknown>;
 }
 
 function taskText(task: PropertyTask): string {
   return task.body.trim() || task.topic.trim();
 }
 
-export default function TaskList({ propertyId, tasks }: TaskListProps) {
+export default function TaskList({
+  propertyId,
+  tasks,
+  title = 'Tasks & deadlines',
+  showAddButton = true,
+  addButtonLabel = '+ Add task',
+  onCreateTask,
+  onUpdateTask,
+  onDeleteTask,
+  onToggleTask,
+  onClearCompleted,
+}: TaskListProps) {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<PropertyTask | null>(null);
   const [showCompleted, setShowCompleted] = useState(false);
@@ -51,13 +71,16 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
     setError('');
     try {
       if (editing) {
-        await updateTask(propertyId, editing.id, {
+        const taskUpdate = {
           topic: '',
           body: text.trim(),
           deadline,
-        });
+        };
+        if (onUpdateTask) await onUpdateTask(editing.id, taskUpdate);
+        else if (propertyId) await updateTask(propertyId, editing.id, taskUpdate);
       } else {
-        await addTask(propertyId, '', text.trim(), deadline);
+        if (onCreateTask) await onCreateTask(text.trim(), deadline);
+        else if (propertyId) await addTask(propertyId, '', text.trim(), deadline);
       }
       resetForm();
     } catch (err) {
@@ -82,10 +105,9 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
 
   const handleClearCompleted = async () => {
     try {
-      await clearCompletedTasks(
-        propertyId,
-        completed.map((t) => t.id),
-      );
+      const taskIds = completed.map((t) => t.id);
+      if (onClearCompleted) await onClearCompleted(taskIds);
+      else if (propertyId) await clearCompletedTasks(propertyId, taskIds);
     } catch (err) {
       console.error(err);
       setError('Could not clear completed tasks. Please try again.');
@@ -100,19 +122,21 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
     });
 
   const isOverdue = (task: PropertyTask) =>
-    !task.completed && new Date(task.deadline + 'T00:00:00') < new Date();
+    !task.completed && isPastDate(task.deadline);
 
   return (
     <section className="card mb-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="section-title">Tasks & deadlines</h2>
-        <button
+        <h2 className="section-title">{title}</h2>
+        {showAddButton && <button
           type="button"
-          className="btn btn-small btn-primary"
+          className={`btn btn-small btn-primary ${addButtonLabel === '+' ? 'size-9 px-0 text-lg' : ''}`}
+          aria-label={`Add task to ${title}`}
+          title={`Add task to ${title}`}
           onClick={() => (showForm ? resetForm() : setShowForm(true))}
         >
-          {showForm ? 'Cancel' : '+ Add task'}
-        </button>
+          {showForm ? 'Cancel' : addButtonLabel}
+        </button>}
       </div>
 
       {showForm && (
@@ -157,9 +181,9 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
             task={task}
             overdue={isOverdue(task)}
             formatDeadline={formatDeadline}
-            onToggle={() => toggleTaskComplete(propertyId, task.id, true)}
+            onToggle={() => onToggleTask ? onToggleTask(task.id, true) : propertyId ? toggleTaskComplete(propertyId, task.id, true) : undefined}
             onEdit={() => startEdit(task)}
-            onDelete={() => deleteTask(propertyId, task.id)}
+            onDelete={() => onDeleteTask ? onDeleteTask(task.id) : propertyId ? deleteTask(propertyId, task.id) : undefined}
           />
         ))}
       </div>
@@ -187,9 +211,9 @@ export default function TaskList({ propertyId, tasks }: TaskListProps) {
                   overdue={false}
                   completed
                   formatDeadline={formatDeadline}
-                  onToggle={() => toggleTaskComplete(propertyId, task.id, false)}
+                  onToggle={() => onToggleTask ? onToggleTask(task.id, false) : propertyId ? toggleTaskComplete(propertyId, task.id, false) : undefined}
                   onEdit={() => startEdit(task)}
-                  onDelete={() => deleteTask(propertyId, task.id)}
+                  onDelete={() => onDeleteTask ? onDeleteTask(task.id) : propertyId ? deleteTask(propertyId, task.id) : undefined}
                 />
               ))}
             </div>

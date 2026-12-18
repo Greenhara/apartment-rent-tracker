@@ -7,14 +7,14 @@ import {
   getSourceStatus,
   STATUS_STYLES,
   allUtilitiesPaid,
-  setAllUtilities,
 } from '../utils/paymentStatus';
-import { saveMonthlyRecord } from '../services/monthlyRecords';
+import { saveMonthlyRecord, setPropertyRentPaid, setAllPropertyPaymentsPaid } from '../services/monthlyRecords';
 import CategorySelect from './CategorySelect';
 
 interface MonthlyTrackerProps {
   propertyId: string;
   kind: PropertyKind;
+  monthlyRent: number;
   createdAt: string;
   records: MonthlyRecord[];
   categories: Category[];
@@ -25,6 +25,7 @@ const UTILITIES: UtilityType[] = ['electric', 'water', 'gas', 'internet', 'trash
 export default function MonthlyTracker({
   propertyId,
   kind,
+  monthlyRent,
   createdAt,
   records,
   categories,
@@ -44,6 +45,7 @@ export default function MonthlyTracker({
         year,
         month,
         rentPaid: false,
+        rentIncomeAmount: 0,
         income: 0,
         utilities: { electric: false, water: false, gas: false, internet: false, trash: false },
         expenses: [],
@@ -64,7 +66,7 @@ export default function MonthlyTracker({
       <p className="mt-1 mb-5 text-sm text-app-text-muted">
         {isSource
           ? 'Orange = not received yet · Green = received · Gray = upcoming'
-          : 'Orange = due · Blue = in progress · Green = all paid · Gray = upcoming'}
+          : 'Orange = due · Blue = in progress · Green = all paid · Gray = upcoming. Marking rent paid adds the default rent to income.'}
       </p>
       <div className="flex flex-col gap-3">
         {pastAndCurrent.map(({ year, month, label }) => (
@@ -74,8 +76,11 @@ export default function MonthlyTracker({
             year={year}
             month={month}
             isSource={isSource}
+            monthlyRent={monthlyRent}
             record={getRecord(year, month)}
             onUpdate={(patch) => update(year, month, patch)}
+            onToggleRentPaid={() => setPropertyRentPaid(propertyId, year, month, !getRecord(year, month).rentPaid, monthlyRent)}
+            onToggleAllPaid={(paid) => setAllPropertyPaymentsPaid(propertyId, year, month, paid, monthlyRent)}
             categories={categories}
           />
         ))}
@@ -99,8 +104,11 @@ export default function MonthlyTracker({
                   year={year}
                   month={month}
                   isSource={isSource}
+                  monthlyRent={monthlyRent}
                   record={getRecord(year, month)}
                   onUpdate={(patch) => update(year, month, patch)}
+                  onToggleRentPaid={() => setPropertyRentPaid(propertyId, year, month, !getRecord(year, month).rentPaid, monthlyRent)}
+                  onToggleAllPaid={(paid) => setAllPropertyPaymentsPaid(propertyId, year, month, paid, monthlyRent)}
                   categories={categories}
                 />
               ))}
@@ -117,16 +125,22 @@ function MonthRow({
   year,
   month,
   isSource,
+  monthlyRent,
   record,
   onUpdate,
+  onToggleRentPaid,
+  onToggleAllPaid,
   categories,
 }: {
   label: string;
   year: number;
   month: number;
   isSource: boolean;
+  monthlyRent: number;
   record: MonthlyRecord;
   onUpdate: (patch: Partial<MonthlyRecord>) => void;
+  onToggleRentPaid: () => void;
+  onToggleAllPaid: (paid: boolean) => void;
   categories: Category[];
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -176,7 +190,7 @@ function MonthRow({
 
   const toggleRentPaid = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onUpdate({ rentPaid: !record.rentPaid });
+    void onToggleRentPaid();
   };
 
   return (
@@ -204,6 +218,7 @@ function MonthRow({
             <button
               type="button"
               onClick={toggleRentPaid}
+              title={`Mark rent paid and ${record.rentPaid ? 'remove' : 'add'} ${formatCurrency(monthlyRent)} ${record.rentPaid ? 'from' : 'to'} income`}
               className={`rent-toggle ${record.rentPaid ? 'rent-toggle-paid' : 'rent-toggle-unpaid'}`}
             >
               {record.rentPaid ? '✓ Rent paid' : 'Mark rent paid'}
@@ -245,12 +260,12 @@ function MonthRow({
           {!isSource && (
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium text-app-text">Utilities paid by tenant</p>
+                <p className="text-sm font-medium text-app-text">Rent and utilities</p>
                 <label className="check-row">
                   <input
                     type="checkbox"
-                    checked={utilitiesAllPaid}
-                    onChange={(e) => onUpdate({ utilities: setAllUtilities(e.target.checked) })}
+                    checked={utilitiesAllPaid && record.rentPaid}
+                    onChange={(e) => void onToggleAllPaid(e.target.checked)}
                   />
                   <span>All paid</span>
                 </label>

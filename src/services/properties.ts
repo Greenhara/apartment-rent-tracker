@@ -2,11 +2,13 @@ import {
   collection,
   addDoc,
   updateDoc,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
   orderBy,
+  getDocs,
+  where,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from '../firebase';
@@ -33,5 +35,35 @@ export async function updateProperty(id: string, data: Partial<Omit<Property, 'i
 }
 
 export async function deleteProperty(id: string) {
-  return deleteDoc(doc(db, 'properties', id));
+  const propertyRef = doc(db, 'properties', id);
+  const [records, tasks, notes, ledgerEntries, events] = await Promise.all([
+    getDocs(collection(propertyRef, 'monthlyRecords')),
+    getDocs(collection(propertyRef, 'tasks')),
+    getDocs(collection(propertyRef, 'notes')),
+    getDocs(query(collection(db, 'ledger'), where('propertyId', '==', id))),
+    getDocs(query(collection(db, 'events'), where('propertyId', '==', id))),
+  ]);
+
+  const deleteRefs = [
+    ...records.docs.map((snapshot) => snapshot.ref),
+    ...tasks.docs.map((snapshot) => snapshot.ref),
+    ...notes.docs.map((snapshot) => snapshot.ref),
+    ...ledgerEntries.docs.map((snapshot) => snapshot.ref),
+    propertyRef,
+  ];
+
+  // Firestore batches are limited to 500 writes. Remove the parent last so
+  // a failed cleanup does not leave its data detached from the property.
+  const writes = [
+    ...deleteRefs.map((ref) => ({ kind: 'delete' as const, ref })),
+    ...events.docs.map((snapshot) => ({ kind: 'detach' as const, ref: snapshot.ref })),
+  ];
+  for (let offset = 0; offset < writes.length; offset += 500) {
+    const batch = writeBatch(db);
+    for (const write of writes.slice(offset, offset + 500)) {
+      if (write.kind === 'delete') batch.delete(write.ref);
+      else batch.update(write.ref, { propertyId: null });
+    }
+    await batch.commit();
+  }
 }

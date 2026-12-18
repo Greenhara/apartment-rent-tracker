@@ -42,6 +42,7 @@ export interface MonthlyRecord {
   year: number;
   month: number;
   rentPaid: boolean;
+  rentIncomeAmount?: number;
   income: number;
   utilities: UtilitiesPaid;
   expenses: MonthlyExpense[];
@@ -58,12 +59,19 @@ export interface PropertyNote {
 
 export interface PropertyTask {
   id: string;
-  propertyId: string;
+  propertyId: string | null;
+  taskGroupId?: string;
   topic: string;
   body: string;
   deadline: string;
   completed: boolean;
   completedAt: string | null;
+  createdAt: string;
+}
+
+export interface TaskGroup {
+  id: string;
+  name: string;
   createdAt: string;
 }
 
@@ -102,6 +110,7 @@ export interface CalendarEvent {
   id: string;
   title: string;
   body: string;
+  completed: boolean;
   date: string;
   allDay: boolean;
   startTime: string | null;
