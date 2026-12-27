@@ -20,6 +20,7 @@ export default function Layout() {
   const isDashboard = location.pathname === '/';
   const isCalendar = location.pathname === '/calendar';
   const isTasks = location.pathname === '/tasks';
+  const isShootings = location.pathname === '/shootings';
   const year = new Date().getFullYear();
 
   return (
@@ -62,6 +63,12 @@ export default function Layout() {
               className={`btn btn-small ${isTasks ? 'header-nav-active' : 'btn-ghost'}`}
             >
               Tasks
+            </Link>
+            <Link
+              to="/shootings"
+              className={`btn btn-small ${isShootings ? 'header-nav-active' : 'btn-ghost'}`}
+            >
+              Shootings
             </Link>
             <button type="button" className="btn btn-small btn-ghost" onClick={handleLogout}>
               Log out
