@@ -48,9 +48,9 @@ export default function PropertyCard({
     >
       <div className="mb-3 overflow-hidden rounded-xl bg-app-surface-muted">
         {images.length ? (
-          <img src={images[0]} alt={`${property.name} cover`} className="mx-auto aspect-[4/3] w-1/2 rounded-xl object-cover" />
+          <img src={images[0]} alt={`${property.name} cover`} className="aspect-[4/3] w-full rounded-xl object-cover" />
         ) : (
-          <div className="mx-auto flex aspect-[4/3] w-1/2 items-center justify-center text-center text-sm text-app-text-muted">
+          <div className="flex aspect-[4/3] w-full items-center justify-center text-center text-sm text-app-text-muted">
             Photos coming soon
           </div>
         )}
