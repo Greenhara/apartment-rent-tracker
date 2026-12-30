@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import type { Property, MonthlyRecord } from '../types';
 import { formatCurrency } from '../utils/months';
 import { getPaymentStatus, getSourceStatus, STATUS_STYLES } from '../utils/paymentStatus';
+import { getPropertyImages } from '../utils/propertyImages';
 
 interface PropertyCardProps {
   property: Property;
@@ -38,12 +39,22 @@ export default function PropertyCard({
     : getPaymentStatus(record, viewYear, viewMonth);
   const styles = STATUS_STYLES[status];
   const displayIncome = incomeAmount ?? record.income;
+  const images = isSource ? [] : getPropertyImages(property.name);
 
   return (
     <Link
       to={`/property/${property.id}`}
       className={`block rounded-2xl border-2 bg-app-surface p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${styles.border} ${styles.bg}`}
     >
+      <div className="mb-3 overflow-hidden rounded-xl bg-app-surface-muted">
+        {images.length ? (
+          <img src={images[0]} alt={`${property.name} cover`} className="mx-auto aspect-[4/3] w-1/2 rounded-xl object-cover" />
+        ) : (
+          <div className="mx-auto flex aspect-[4/3] w-1/2 items-center justify-center text-center text-sm text-app-text-muted">
+            Photos coming soon
+          </div>
+        )}
+      </div>
       <div className="mb-2 flex items-start justify-between gap-2">
         <h3 className="font-semibold text-app-text">{property.name}</h3>
         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${styles.badge}`}>

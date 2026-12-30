@@ -13,6 +13,8 @@ import TaskList from '../components/TaskList';
 import TrendChart from '../components/TrendChart';
 import { formatCurrency, getAvailableYears, getEarliestPropertyDate } from '../utils/months';
 import { buildMonthlyTrend } from '../utils/financeTrend';
+import { getPropertyImages } from '../utils/propertyImages';
+import PropertyImageGallery from '../components/PropertyImageGallery';
 
 export default function PropertyDetail() {
   const { id } = useParams<{ id: string }>();
@@ -91,6 +93,11 @@ export default function PropertyDetail() {
       </Link>
 
       <div className="card mb-6">
+        {property.kind !== 'source' && (
+          <div className="mb-5">
+            <PropertyImageGallery name={property.name} images={getPropertyImages(property.name)} />
+          </div>
+        )}
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
             {property.name}
