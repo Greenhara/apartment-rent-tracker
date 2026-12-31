@@ -14,6 +14,7 @@ function normalizeName(value: string) {
 /** Images are named after the property, with optional numbered suffixes. */
 export function getPropertyImages(propertyName: string): string[] {
   const normalized = normalizeName(propertyName);
+  const designatedCover = normalized === 'aspenstudio' ? 'IMG_4385.jpg' : undefined;
   const matches = Object.entries(mediaFiles)
     .map(([path, url]) => {
       const parts = path.split('/').map((part) => decodeURIComponent(part));
@@ -31,6 +32,9 @@ export function getPropertyImages(propertyName: string): string[] {
     .filter((file) => file.matches)
     .sort((a, b) => {
       if (a.isOptimized !== b.isOptimized) return a.isOptimized ? -1 : 1;
+      const aDesignatedRank = a.filename.toLowerCase() === designatedCover?.toLowerCase() ? -2 : 0;
+      const bDesignatedRank = b.filename.toLowerCase() === designatedCover?.toLowerCase() ? -2 : 0;
+      if (aDesignatedRank !== bDesignatedRank) return aDesignatedRank - bDesignatedRank;
       // “(1)” is the designated cover photo when present.
       const aCoverRank = /\(1\)(?=\.[^.]+$)/i.test(a.filename) ? -1 : 0;
       const bCoverRank = /\(1\)(?=\.[^.]+$)/i.test(b.filename) ? -1 : 0;

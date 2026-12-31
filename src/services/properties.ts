@@ -20,7 +20,7 @@ export function subscribeProperties(callback: (properties: Property[]) => void):
   const q = query(col, orderBy('name'));
   return onSnapshot(q, (snap) => {
     const properties = snap.docs.map(
-      (d) => ({ id: d.id, kind: 'property', ...d.data() } as Property),
+      (d) => ({ id: d.id, kind: 'property', isRented: true, ...d.data() } as Property),
     );
     callback(properties);
   });

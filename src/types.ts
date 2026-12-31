@@ -13,6 +13,7 @@ export type PropertyKind = 'property' | 'source';
 export interface Property {
   id: string;
   kind: PropertyKind;
+  isRented?: boolean;
   name: string;
   building: string;
   monthlyRent: number;

@@ -86,6 +86,8 @@ export default function PropertyDetail() {
     navigate('/');
   };
 
+  const isRented = property.isRented !== false;
+
   return (
     <div>
       <Link to="/" className="mb-4 inline-flex items-center text-sm font-medium text-link">
@@ -102,7 +104,18 @@ export default function PropertyDetail() {
           <h1 className="text-2xl font-semibold tracking-tight text-app-text sm:text-3xl">
             {property.name}
           </h1>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {property.kind !== 'source' && (
+              <label className="flex items-center gap-2 rounded-lg border border-app-border bg-app-surface px-3 py-1.5 text-sm font-medium text-app-text">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-app-accent"
+                  checked={isRented}
+                  onChange={(event) => void updateProperty(property.id, { isRented: event.target.checked })}
+                />
+                Rented
+              </label>
+            )}
             <button type="button" className="btn btn-small btn-secondary" onClick={() => setEditing(!editing)}>
               {editing ? 'Cancel edit' : 'Edit'}
             </button>
@@ -162,7 +175,13 @@ export default function PropertyDetail() {
         )}
       </div>
 
-      <section className="card mb-6">
+      {!isRented && property.kind !== 'source' && (
+        <div className="card mb-6 border-[#cbb89d] bg-[#f3eadc] text-sm text-app-text">
+          Mark this apartment as rented to enable its finance overview, tasks, notes, and monthly tracking.
+        </div>
+      )}
+
+      {isRented && <section className="card mb-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="section-title">Finance overview</h2>
           <label className="text-sm text-app-text-muted">
@@ -181,19 +200,19 @@ export default function PropertyDetail() {
           </label>
         </div>
         <TrendChart data={trendData} title={`Income, expenses & net — ${trendYear}`} />
-      </section>
+      </section>}
 
-      <TaskList propertyId={property.id} tasks={tasks} />
-      <NoteList propertyId={property.id} notes={notes} />
+      {isRented && <TaskList propertyId={property.id} tasks={tasks} />}
+      {isRented && <NoteList propertyId={property.id} notes={notes} />}
 
-      <MonthlyTracker
+      {isRented && <MonthlyTracker
         propertyId={property.id}
         kind={property.kind}
         monthlyRent={property.monthlyRent}
         createdAt={property.createdAt}
         records={records}
         categories={categories}
-      />
+      />}
     </div>
   );
 }

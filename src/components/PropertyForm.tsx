@@ -27,6 +27,7 @@ export default function PropertyForm({
     e.preventDefault();
     onSubmit({
       kind: effectiveKind,
+      isRented: isSource ? false : (initial?.isRented ?? false),
       name,
       building: isSource ? '' : building,
       monthlyRent: parseFloat(monthlyRent) || 0,
