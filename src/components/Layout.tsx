@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from './ThemeToggle';
+import appLogo from '../media/main-logo-rent-apartment-tracker.jpeg';
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -28,15 +29,19 @@ export default function Layout() {
       <header className="app-header">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 sm:py-4">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            <div className="min-w-0">
-              <Link
-                to="/"
-                className="block truncate text-lg font-semibold tracking-tight sm:text-xl"
-              >
-                Rent Tracker
-              </Link>
-              <p className="truncate text-xs opacity-80 sm:text-sm">{currentMonth}</p>
-            </div>
+            <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <img
+                src={appLogo}
+                alt=""
+                className="h-9 w-16 shrink-0 rounded-md object-cover shadow-sm sm:h-10 sm:w-[72px]"
+              />
+              <span className="min-w-0">
+                <span className="block truncate text-lg font-semibold tracking-tight sm:text-xl">
+                  Rent Tracker
+                </span>
+                <span className="block truncate text-xs opacity-80 sm:text-sm">{currentMonth}</span>
+              </span>
+            </Link>
             <ThemeToggle />
             {user?.email && (
               <span className="header-chip hidden max-w-[180px] truncate rounded-full px-2.5 py-1 text-xs md:inline">
