@@ -130,7 +130,7 @@ export default function TaskList({
         <h2 className="section-title">{title}</h2>
         {showAddButton && <button
           type="button"
-          className={`btn btn-small btn-primary ${addButtonLabel === '+' ? 'size-9 px-0 text-lg' : ''}`}
+          className="btn btn-small btn-primary whitespace-nowrap"
           aria-label={`Add task to ${title}`}
           title={`Add task to ${title}`}
           onClick={() => (showForm ? resetForm() : setShowForm(true))}

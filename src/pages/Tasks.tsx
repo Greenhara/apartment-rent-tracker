@@ -190,7 +190,7 @@ export default function Tasks() {
             propertyId={null}
             tasks={generalTasks}
             title="General"
-            addButtonLabel="+"
+            addButtonLabel="+ Add task"
             onCreateTask={(body, taskDeadline) => addSharedTask(GENERAL_TASK_GROUP_ID, body, taskDeadline)}
             onUpdateTask={updateSharedTask}
             onDeleteTask={deleteSharedTask}
@@ -203,7 +203,7 @@ export default function Tasks() {
               propertyId={null}
               tasks={sharedTasks.filter((task) => task.taskGroupId === group.id)}
               title={group.name}
-              addButtonLabel="+"
+              addButtonLabel="+ Add task"
               onCreateTask={(body, taskDeadline) => addSharedTask(group.id, body, taskDeadline)}
               onUpdateTask={updateSharedTask}
               onDeleteTask={deleteSharedTask}
@@ -226,7 +226,7 @@ export default function Tasks() {
                 propertyId={property.id}
                 tasks={propertyTasks[property.id] ?? []}
                 title={property.name}
-                addButtonLabel="+"
+                addButtonLabel="+ Add task"
               />
             ))}
           </div>
